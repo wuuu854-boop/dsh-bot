@@ -1,5 +1,14 @@
 # Changelog
 
+## 6.34.0 — 2026-12-12
+
+- Added a cross-bot task overview, search and status filters, daily usage meter, and the session-free `overview` CLI command.
+- Isolated drafts, quotes, pending uploads and send results by conversation. Stale navigation and delayed reads cannot replace the selected task.
+- Fixed private search, pins and Markdown export. Earlier hits open with context. Group history keeps 300 messages and reply targets after restart.
+- Repaired delegation retries and receipts, concurrent submission handling and cleanup. Preserved per-run usage and budget details through reloads.
+- Suspended writes on unrecoverable state and removed startup deletion of unlisted memory folders.
+- Added isolated server and browser tests covering recovery, navigation races, partial failures and narrow layouts.
+
 ## 6.33.0 — 2026-11-26
 
 - Bug: `browser_driver.py` was missing the `os` import used by automatic profile detection; auto profile would crash.

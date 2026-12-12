@@ -124,6 +124,7 @@ async function main() {
       usage: [
         'bots',
         'tasks [--bot NAME]',
+        'overview',
         'groups',
         'status [--thread ID]',
         'doctor',
@@ -145,6 +146,12 @@ async function main() {
     return
   }
 
+  // Diagnostics and the overview must not open a session or start a morning meeting.
+  if (['doctor', 'health', 'overview'].includes(command)) {
+    const result = await request('GET', '/' + command)
+    print(result.data, result.data?.ok ? 0 : 1)
+    return
+  }
   const boot = await request('GET', '/bootstrap')
   if (!boot.data?.ok) {
     print({ ok: false, error: boot.data?.error || 'DSH Bot 没有响应', api: API }, 1)
@@ -175,18 +182,6 @@ async function main() {
     const result = await request('GET', `/state?thread=${encodeURIComponent(boot.data.thread.id)}`)
     const threads = (result.data?.threads || []).filter((thread) => thread.kind === 'group')
     print({ ok: true, groups: threads.map(summarizeThread) })
-    return
-  }
-
-  if (command === 'doctor') {
-    const result = await request('GET', '/doctor')
-    print(result.data)
-    return
-  }
-
-  if (command === 'health') {
-    const result = await request('GET', '/health')
-    print(result.data)
     return
   }
 

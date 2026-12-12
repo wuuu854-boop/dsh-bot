@@ -22,9 +22,16 @@ jobs:
         run: node scripts/check-web-batch.cjs
       - name: Cross-browser driver guards
         run: node scripts/check-browser-driver.cjs
-      - name: State recovery regression tests
-        run: node --test scripts/test-state-recovery.mjs
+      - name: Recovery, task overview, delegation and history
+        run: node --test scripts/test-state-recovery.mjs scripts/test-overview.mjs scripts/test-dispatch.mjs scripts/test-history.mjs
       - name: CLI syntax
         run: node --check scripts/bot_cli.mjs
       - name: Python syntax
         run: python3 -m compileall -q scripts
+      - name: Isolated browser interactions
+        env:
+          DSH_TEST_DEPS: ${{ runner.temp }}/bot-ui
+        run: |
+          npm install --prefix "$DSH_TEST_DEPS" --no-audit --no-fund --ignore-scripts react@18.3.1 react-dom@18.3.1 playwright@1.56.1
+          "$DSH_TEST_DEPS/node_modules/.bin/playwright" install --with-deps chromium
+          node scripts/test-ui.mjs

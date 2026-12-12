@@ -7,13 +7,15 @@ import { createRequire } from 'node:module'
 import { fileURLToPath } from 'node:url'
 
 const PACKAGE_NAME = '@local/dsh-bot'
-const VERSION = '6.33.0'
+const VERSION = '6.34.0'
 const API_PREFIX = '/dsh-bot/api'
 const STATE_VERSION = 2
 const DEFAULT_BOT_ID = 'bot-default'
 const MAX_THREADS = 80
 const MAX_CHANNELS = 8
 const MAX_CHANNEL_MEMBERS = 8
+const MAX_GROUP_MESSAGES = 300
+const MAX_EXPORT_CHARS = 200_000
 const DISPATCH_LIMIT = 3
 const MAX_BOTS = 12
 const MAX_ROUTINES = 40
@@ -321,7 +323,23 @@ export function apply(ctx) {
   let resolvedWorkspace = null
 
   let saveTimer = null
-  let state = loadState()
+  const state = loadState()
+  if (!state) {
+    // Keep the desktop usable without starting schedulers or overwriting recovery evidence.
+    const dispose = ctx.webServer.register({
+      kind: 'prefix',
+      path: API_PREFIX,
+      handler(req, res) {
+        if (!isLocal(req)) return json(res, 403, { ok: false })
+        json(res, 503, {
+          ok: false, version: VERSION, code: 'STATE_UNAVAILABLE',
+          error: '无法读取 DSH Bot 状态及备份，已暂停写入。请检查 storages/dsh-bot/state.json 并恢复可用副本后重启。',
+        })
+      },
+    })
+    ctx.effect(() => dispose)
+    return
+  }
   if (state.meeting?.running) {
     state.meeting.running = false
     state.meeting.lastError = '上次晨会未完成（宿主重启），已释放状态'
@@ -345,6 +363,7 @@ export function apply(ctx) {
   }
   if (interruptedAssignments > 0 || interruptedRuns > 0) saveStateSoon()
   const live = new Map()
+  const historyCache = new WeakMap()
   const opening = new Map()
   const failures = new Map()
 
@@ -374,6 +393,11 @@ export function apply(ctx) {
   function parseStoredState(contents) {
     const raw = JSON.parse(contents)
     if (!Array.isArray(raw?.threads)) throw new Error('Stored state is missing the threads array')
+    if (raw.threads.length && !raw.threads.some((thread) =>
+      typeof thread?.id === 'string' && thread.id && typeof thread.sessionId === 'string' &&
+      (thread.sessionId || thread.kind === 'group'))) {
+      throw new Error('Stored state contains no valid thread identities')
+    }
     return raw
   }
 
@@ -400,7 +424,9 @@ export function apply(ctx) {
       try {
         raw = parseStoredState(fs.readFileSync(stateFile, 'utf8'))
       } catch (primaryError) {
-        for (const name of stateBackupNames().reverse()) {
+        const backups = stateBackupNames().reverse()
+        if (primaryError.code === 'ENOENT' && !backups.length) return fallback
+        for (const name of backups) {
           const backup = path.join(stateDir, name)
           try {
             raw = parseStoredState(fs.readFileSync(backup, 'utf8'))
@@ -437,6 +463,7 @@ export function apply(ctx) {
           title: typeof thread.title === 'string' ? cleanStoredTitle(thread.title) : '',
           createdAt: Number(thread.createdAt) || now(),
           updatedAt: Number(thread.updatedAt) || now(),
+          resetAt: Number(thread.resetAt) || 0,
           created: thread.created === true,
           presetId: typeof thread.presetId === 'string' ? thread.presetId : null,
           kind: ['routine', 'group', 'member'].includes(thread.kind) ? thread.kind : 'task',
@@ -450,12 +477,13 @@ export function apply(ctx) {
           messages: Array.isArray(thread.messages)
             ? thread.messages
                 .filter((message) => message && typeof message.text === 'string' && message.text)
-                .slice(-200)
+                .slice(-MAX_GROUP_MESSAGES)
                 .map((message) => ({
                   id: typeof message.id === 'string' ? message.id : crypto.randomUUID(),
                   time: Number(message.time) || now(),
                   text: message.text.slice(0, 32_000),
                   botId: typeof message.botId === 'string' ? message.botId : null,
+                  replyTo: typeof message.replyTo === 'string' ? message.replyTo : null,
                 }))
             : [],
           routineId: typeof thread.routineId === 'string' ? thread.routineId : null,
@@ -549,6 +577,8 @@ export function apply(ctx) {
           steps: Number(item.steps) || 0,
           durationMs: Number(item.durationMs) || 0,
           tokens: Number(item.tokens) || 0,
+          retryOf: typeof item.retryOf === 'string' && item.retryOf ? item.retryOf : null,
+          retryCount: Math.max(0, Math.floor(Number(item.retryCount) || 0)),
           reported: item.reported === true,
         })
         if (assignments.length >= MAX_ASSIGNMENTS) break
@@ -586,8 +616,8 @@ export function apply(ctx) {
         lastThreadId: typeof raw.lastThreadId === 'string' ? raw.lastThreadId : null,
       }
     } catch (error) {
-      if (error?.code !== 'ENOENT') console.error('[dsh-bot] cannot load state', messageOf(error))
-      return fallback
+      console.error('[dsh-bot] cannot load state, writes suspended', messageOf(error))
+      return null
     }
   }
 
@@ -883,6 +913,12 @@ export function apply(ctx) {
       toolCalls: Number(raw.toolCalls) || 0,
       errors: Number(raw.errors) || 0,
       summary: textValue(raw.summary, 4_000),
+      inputTokens: Number(raw.inputTokens) || 0,
+      outputTokens: Number(raw.outputTokens) || 0,
+      reasoningTokens: Number(raw.reasoningTokens) || 0,
+      budgetExceeded: raw.budgetExceeded === true,
+      budgetReason: textValue(raw.budgetReason, 500),
+      error: textValue(raw.error, 1_000),
       evidence: Array.isArray(raw.evidence)
         ? raw.evidence
             .filter((item) => item && typeof item === 'object')
@@ -3193,10 +3229,10 @@ export function apply(ctx) {
       const persistingRun = state.runs.some(
         (run) => childIds.has(run.threadId) && run.botId === bot.id && run.status === 'running',
       )
-      const persistingAssignment = state.assignments.some(
+      const persistingAssignment = child && state.assignments.some(
         (assignment) =>
           assignment.status === 'running' &&
-          (childIds.has(assignment.toThreadId) || childIds.has(assignment.fromThreadId)),
+          (child.id === assignment.toThreadId || child.id === assignment.fromThreadId),
       )
       return {
         id: bot.id,
@@ -3299,7 +3335,7 @@ export function apply(ctx) {
       replyTo: replyTo || null,
     }
     group.messages.push(message)
-    if (group.messages.length > 300) group.messages.splice(0, group.messages.length - 300)
+    if (group.messages.length > MAX_GROUP_MESSAGES) group.messages.splice(0, group.messages.length - MAX_GROUP_MESSAGES)
     group.updatedAt = stamp
     saveStateSoon()
     return message
@@ -3469,7 +3505,7 @@ export function apply(ctx) {
     const message = { id: crypto.randomUUID(), time: stamp, text, botId: null, replyTo: quoted?.id || null }
     group.messages = Array.isArray(group.messages) ? group.messages : []
     group.messages.push(message)
-    if (group.messages.length > 300) group.messages.splice(0, group.messages.length - 300)
+    if (group.messages.length > MAX_GROUP_MESSAGES) group.messages.splice(0, group.messages.length - MAX_GROUP_MESSAGES)
     if (!group.title || group.title === '新群聊') group.title = firstLine(text).replace(/\s+/g, ' ').slice(0, 28) || '新群聊'
     group.updatedAt = stamp
     const targeted = targets.length < members.length
@@ -3512,6 +3548,54 @@ export function apply(ctx) {
 
   /* ── team assignments (lead bot dispatches to specialists) ─────────── */
 
+  const pendingRetries = new Set()
+
+  function retryState(assignment) {
+    const root = assignment.retryOf || assignment.id
+    const family = state.assignments.filter((item) => (item.retryOf || item.id) === root)
+    // Historical versions allowed retrying the same card multiple times at count 1.
+    const count = Math.max(family.filter((item) => item.retryOf).length, ...family.map((item) => item.retryCount || 0))
+    const target = live.get(assignment.toThreadId)
+    const busy = pendingRetries.has(assignment.toThreadId) || target?.agent.status === 'running' ||
+      target?.pendingQuestion || target?.pendingApproval || target?.run ||
+      state.assignments.some((item) => item.toThreadId === assignment.toThreadId && item.status === 'running')
+    const completed = family.some((item) => item.status === 'success')
+    const from = threadById(assignment.fromThreadId)
+    const to = threadById(assignment.toThreadId)
+    const available = from?.botId === assignment.fromBotId && to?.botId === assignment.toBotId &&
+      !from?.archived && !to?.archived && from !== to
+    return { root, count, busy, completed, available, canRetry: available && !busy && !completed && count < 3 }
+  }
+
+  function trackAssignment(assignment, thread) {
+    thread.assignmentId = assignment.id
+    state.assignments.unshift(assignment)
+    if (state.assignments.length > MAX_ASSIGNMENTS) {
+      const index = state.assignments.findLastIndex((item) => item.status !== 'running')
+      if (index >= 0) state.assignments.splice(index, 1)
+    }
+  }
+
+  async function sendAssignment(parent, target, bot, assignment, message) {
+    const card = {
+      kind: 'assignment', seq: `dispatch-${assignment.id}`, time: now(),
+      assignmentId: assignment.id, action: 'dispatch', status: 'running',
+      toName: bot.name, toEmoji: bot.emoji, title: assignment.prompt, summary: '', text: '',
+    }
+    parent.transcript.items.push(card)
+    try {
+      if (target.agent.status === 'running') await target.agent.steer(message)
+      else await target.agent.followup(message)
+    } catch (error) {
+      assignment.status = card.status = 'failed'
+      assignment.error = card.summary = messageOf(error)
+      assignment.endedAt = now()
+      assignment.reported = true
+      saveStateNow()
+      throw Object.assign(new Error(`派活失败：${assignment.error}`), { statusCode: 502 })
+    }
+  }
+
   function publicAssignment(assignment) {
     const from = state.bots.find((bot) => bot.id === assignment.fromBotId)
     const to = state.bots.find((bot) => bot.id === assignment.toBotId)
@@ -3535,6 +3619,7 @@ export function apply(ctx) {
       tokens: Number(assignment.tokens) || 0,
       retryOf: assignment.retryOf || null,
       retryCount: Number(assignment.retryCount) || 0,
+      canRetry: retryState(assignment).canRetry,
       reported: assignment.reported,
     }
   }
@@ -3598,9 +3683,7 @@ export function apply(ctx) {
       durationMs: 0,
       tokens: 0,
     }
-    thread.assignmentId = assignment.id
-    state.assignments.unshift(assignment)
-    if (state.assignments.length > MAX_ASSIGNMENTS) state.assignments.length = MAX_ASSIGNMENTS
+    trackAssignment(assignment, thread)
     saveStateSoon()
     return { assignment, thread }
   }
@@ -3620,14 +3703,14 @@ export function apply(ctx) {
 
   function deliverAssignmentReport(rec, run, status) {
     const assignment = state.assignments.find(
-      (item) => item.toThreadId === rec.thread.id && item.status === 'running',
+      (item) => item.id === rec.thread.assignmentId && item.toThreadId === rec.thread.id && item.status === 'running',
     )
     if (!assignment) return
     const to = state.bots.find((bot) => bot.id === assignment.toBotId)
     assignment.status = status === 'success' ? 'success' : status === 'aborted' ? 'aborted' : 'failed'
     assignment.endedAt = run.endedAt || now()
     assignment.summary = textValue(run.summary, 4_000) || textValue(rec.lastAssistantText, 4_000)
-    assignment.error = textValue(rec.lastError?.message || run.reason, 1_000)
+    assignment.error = assignment.status === 'success' ? '' : textValue(rec.lastError?.message || run.reason, 1_000)
     assignment.steps = Number(run.toolCalls) || 0
     assignment.durationMs = Math.max(0, (run.endedAt || now()) - (assignment.createdAt || run.startedAt))
     assignment.tokens = (Number(run.inputTokens) || 0) + (Number(run.outputTokens) || 0) + (Number(run.reasoningTokens) || 0)
@@ -3668,8 +3751,8 @@ export function apply(ctx) {
           content: [{ type: 'text', text: report }],
           source: { kind: 'user' },
         }
-        if (parentRec.agent.status === 'running') parentRec.agent.steer(message)
-        else parentRec.agent.followup(message)
+        if (parentRec.agent.status === 'running') await parentRec.agent.steer(message)
+        else await parentRec.agent.followup(message)
         parent.updatedAt = now()
         assignment.reported = true
         parentRec.lastUsed = now()
@@ -4711,6 +4794,7 @@ export function apply(ctx) {
       lastUsed: now(),
       openedAt: now(),
     }
+    historyCache.delete(thread)
     live.set(thread.id, rec)
     try {
       rec.approvalOff = rec.agent.ctx.on('approval/request', (request, next) =>
@@ -4885,23 +4969,19 @@ export function apply(ctx) {
             }
             const child = memberThreadFor(group, target.id)
             if (!child) throw new Error('目标成员的会话不可用')
-            let targetRec
-            try {
-              targetRec = await ensureAgent(child)
-            } catch (error) {
-              const stale = state.assignments.find(
-                (item) => item.toThreadId === child.id && item.status === 'running',
-              )
-              if (stale) {
-                stale.status = 'failed'
-                stale.endedAt = now()
-                stale.error = messageOf(error)
-                stale.reported = true
-              }
-              saveStateNow()
-              throw new Error(`目标成员会话打不开：${messageOf(error)}`)
-            }
+            const targetRec = await ensureAgent(child)
+            // Finish folding independent group replies before binding a new receipt
+            // to this member. Only lead dispatches need a dedicated turn.
+            foldNew(targetRec)
             const fromBot = botById(rec.thread.botId)
+            if (targetRec.pendingQuestion || targetRec.pendingApproval ||
+                (fromBot.role === 'lead' && (targetRec.run || targetRec.agent.status === 'running'))) {
+              throw new Error('这个成员正在处理其他对话或等待确认，请稍后再派活')
+            }
+            if (pendingRetries.has(child.id) ||
+                state.assignments.some((item) => item.toThreadId === child.id && item.status === 'running')) {
+              throw new Error('这个成员还在执行上一个派活')
+            }
             const from = fromBot.name
             let assignment = null
             if (fromBot.role === 'lead') {
@@ -4925,22 +5005,7 @@ export function apply(ctx) {
                 durationMs: 0,
                 tokens: 0,
               }
-              state.assignments.unshift(assignment)
-              if (state.assignments.length > MAX_ASSIGNMENTS) state.assignments.length = MAX_ASSIGNMENTS
-              child.assignmentId = assignment.id
-              rec.transcript.items.push({
-                kind: 'assignment',
-                seq: `dispatch-${assignment.id}`,
-                time: now(),
-                assignmentId: assignment.id,
-                action: 'dispatch',
-                status: 'running',
-                toName: target.name,
-                toEmoji: target.emoji,
-                title: task,
-                summary: '',
-                text: '',
-              })
+              trackAssignment(assignment, child)
             }
             rec.dispatchCount = (rec.dispatchCount || 0) + 1
             const running = targetRec.agent.status === 'running'
@@ -4956,7 +5021,8 @@ export function apply(ctx) {
               content: [{ type: 'text', text }],
               source: { kind: 'user' },
             }
-            if (running) targetRec.agent.steer(payload)
+            if (assignment) await sendAssignment(rec, targetRec, target, assignment, payload)
+            else if (running) targetRec.agent.steer(payload)
             else targetRec.agent.followup(payload)
             targetRec.dispatchCount = 0
             child.updatedAt = now()
@@ -5045,7 +5111,6 @@ export function apply(ctx) {
                 saveStateNow()
                 throw new Error(`派活失败：${messageOf(error)}`)
               }
-              const running = targetRec.agent.status === 'running'
               const text = [
                 `【老大派活】来自 ${from.name}：`,
                 task,
@@ -5058,22 +5123,9 @@ export function apply(ctx) {
                 content: [{ type: 'text', text }],
                 source: { kind: 'user' },
               }
-              if (running) targetRec.agent.steer(message)
-              else targetRec.agent.followup(message)
+              await sendAssignment(rec, targetRec, target, assignment, message)
               rec.delegateCount = (rec.delegateCount || 0) + 1
               rec.delegateDepth = (rec.delegateDepth || 0) + 1
-              rec.transcript.items.push({
-                kind: 'assignment',
-                seq: `dispatch-${assignment.id}`,
-                time: now(),
-                assignmentId: assignment.id,
-                status: 'running',
-                toName: target.name,
-                toEmoji: target.emoji,
-                title: task,
-                summary: '',
-                text: '',
-              })
               thread.updatedAt = now()
               rec.thread.updatedAt = now()
               saveStateSoon()
@@ -5281,6 +5333,79 @@ export function apply(ctx) {
     )
   }
 
+  // A read-only projection for cold sessions and live transcripts whose oldest
+  // items were pruned. Replaying foldEvent here would mutate run/approval state.
+  function historyFromEvents(events) {
+    const items = []
+    for (const event of events) {
+      const user = event.type === 'user/message'
+      if (!user && event.type !== 'assistant/message') continue
+      const text = textOf(user ? event.data?.content : event.data?.message?.content)
+      if (!text || (user && (
+        isInternalUserText(text) || text.startsWith('[SCHEDULE REMINDER]') ||
+        /^background job /i.test(text) || text.startsWith('【任务回执】')
+      ))) continue
+      items.push({ kind: user ? 'user' : 'assistant', seq: event.seq, time: event.time, text })
+    }
+    return items
+  }
+
+  async function readStoredHistory(sessionId) {
+    // On desktop, sessionQuery.readSession first lists every persisted session.
+    // Read the known ID directly when the read-only persistence API is present.
+    const storage = ctx.get('sessionPersistence')
+    if (!storage?.open) return ctx.get('sessionQuery')?.readSession?.(sessionId)
+    const handle = await storage.open(sessionId, 'read')
+    try {
+      return await handle.read(0)
+    } finally {
+      await handle.close()
+    }
+  }
+
+  async function privateHistory(thread) {
+    const rec = live.get(thread.id)
+    if (rec) {
+      const { transcript, agent } = rec
+      const session = agent.session
+      if (session && (transcript.pruned || session.seq > transcript.lastSeq)) {
+        return historyFromEvents(session.snapshotEvents(0, session.seq))
+      }
+      return transcript.items.filter((item) => (item.kind === 'user' || item.kind === 'assistant') && item.text)
+    }
+    if (!thread.created) return []
+    const { sessionId } = thread
+    // Coalesce overlapping incremental searches. Cache only bounded text, never
+    // the full session log, tools, reasoning, or another copy on disk.
+    const cached = historyCache.get(thread)
+    if (cached?.sessionId === sessionId && cached.expiresAt > now()) return cached.pending
+    const pending = (async () => {
+      const snapshot = await readStoredHistory(sessionId)
+      if (!Array.isArray(snapshot?.events) || thread.sessionId !== sessionId) {
+        throw new Error('会话记录不可用')
+      }
+      return historyFromEvents(snapshot.events)
+    })()
+    const entry = { sessionId, expiresAt: now() + 60_000, pending }
+    historyCache.set(thread, entry)
+    let keep = false
+    try {
+      const items = await pending
+      keep = items.length <= 1_000 && items.reduce((n, item) => n + item.text.length, 0) <= 250_000
+      return items
+    } finally {
+      if (!keep && historyCache.get(thread) === entry) historyCache.delete(thread)
+    }
+  }
+
+  async function requireHistory(thread) {
+    try {
+      return await privateHistory(thread)
+    } catch {
+      throw Object.assign(new Error('无法读取会话记录，请打开该任务后重试'), { statusCode: 503 })
+    }
+  }
+
   function ensureStats(rec) {
     return rec.transcript.stats
   }
@@ -5307,6 +5432,7 @@ export function apply(ctx) {
     for (const event of events) foldEvent(rec, event)
     rec.transcript.lastSeq = to
     if (rec.transcript.items.length > 900) {
+      rec.transcript.pruned = true
       rec.transcript.items.splice(0, rec.transcript.items.length - 900)
     }
   }
@@ -5591,20 +5717,6 @@ export function apply(ctx) {
               })
             }
           }
-        } else if (rec.thread.assignmentId) {
-          const assignment = state.assignments.find(
-            (item) => item.toThreadId === rec.thread.id && item.status === 'running',
-          )
-          if (assignment) {
-            assignment.status = reason.kind === 'completed' ? 'success' : 'failed'
-            assignment.endedAt = time
-            assignment.summary = textValue(rec.lastAssistantText, 4_000)
-            assignment.error =
-              reason.kind === 'completed'
-                ? ''
-                : messageOf(reason.error?.message || reason.kind || 'interrupted')
-            assignment.reported = true
-          }
         }
         saveStateSoon()
         break
@@ -5810,7 +5922,7 @@ export function apply(ctx) {
         ...base,
         sessionId: '',
         botId: leader.id,
-        running: state.meeting.running === true || members.some((member) => member.running),
+        running: (thread.meeting === true && state.meeting.running === true) || members.some((member) => member.running),
         live: members.some((member) => member.live),
         error: null,
         kind: 'group',
@@ -5823,6 +5935,47 @@ export function apply(ctx) {
       }
     }
     return base
+  }
+
+  // A metadata-only view. Never open dormant agents or fold/replay messages to build this list.
+  function taskOverview() {
+    const latest = new Map()
+    for (const run of state.runs) {
+      if (!latest.has(run.threadId)) latest.set(run.threadId, run)
+    }
+    const busy = new Set()
+    for (const item of state.assignments) {
+      if (item.status !== 'running') continue
+      busy.add(item.fromThreadId)
+      busy.add(item.toThreadId)
+    }
+    const threads = state.threads.filter((thread) => thread.kind !== 'member').map((thread) => {
+      const group = isGroup(thread)
+      const sources = group ? memberThreadsOf(thread) : [thread]
+      const records = sources.map((source) => live.get(source.id)).filter(Boolean)
+      const bots = group ? groupMembers(thread) : [botById(thread.botId)]
+      const runs = sources.map((source) => latest.get(source.id))
+        .filter((run) => run && run.startedAt >= (thread.resetAt || 0))
+      const last = runs.sort((a, b) => b.startedAt - a.startedAt)[0]
+      const running = Boolean((thread.meeting && state.meeting.running) || busy.has(thread.id) ||
+        sources.some((source) => busy.has(source.id)) || runs.some((run) => run.status === 'running') ||
+        records.some((rec) => rec.agent.status === 'running'))
+      let status = 'idle'
+      if (records.some((rec) => rec.pendingApproval)) status = 'approval'
+      else if (records.some((rec) => rec.pendingQuestion)) status = 'question'
+      else if (running) status = 'running'
+      else if (!group && thread.checkpoint) status = 'resume'
+      else if (sources.some((source) => source.error) || last?.status === 'failed') status = 'failed'
+      else if (last) status = last.status
+      return {
+        id: thread.id, title: thread.title, kind: thread.kind,
+        archived: thread.archived === true, running, status,
+        owners: bots.map((bot) => bot.name),
+        emoji: group ? thread.emoji : bots[0]?.emoji,
+        updatedAt: Math.max(thread.updatedAt || 0, last?.startedAt || 0, last?.endedAt || 0),
+      }
+    })
+    return { ok: true, version: VERSION, threads, quota: publicQuota(), ts: now() }
   }
 
   function threadList(botId) {
@@ -5851,13 +6004,16 @@ export function apply(ctx) {
 
   function publicItem(item) {
     if (item.kind === 'assignment') {
+      const record = item.assignmentId && state.assignments.find((entry) => entry.id === item.assignmentId)
       return {
         kind: 'assignment',
         seq: item.seq,
         time: item.time,
         assignmentId: item.assignmentId || null,
+        retryCount: record?.retryCount || 0,
+        canRetry: record ? retryState(record).canRetry : false,
         action: item.action || null,
-        status: item.status || 'running',
+        status: record?.status || item.status || 'running',
         toName: item.toName || '',
         toEmoji: item.toEmoji || '◉',
         title: truncate(item.title, 4_000),
@@ -5885,6 +6041,7 @@ export function apply(ctx) {
     if (item.kind === 'assistant') {
       return {
         kind: 'assistant',
+        id: String(item.seq),
         seq: item.seq,
         time: item.time,
         text: truncate(item.text, 32_000),
@@ -5903,6 +6060,7 @@ export function apply(ctx) {
     }
     return {
       kind: 'user',
+      id: String(item.seq),
       seq: item.seq,
       time: item.time,
       text: truncate(item.text, 32_000),
@@ -6135,10 +6293,7 @@ export function apply(ctx) {
         snapshotCount: state.snapshots.length,
         auditCount: state.audits.length,
       },
-      thread: {
-        ...threadInfo(group, null),
-        running: state.meeting.running === true || groupMemberView(group).some((member) => member.running),
-      },
+      thread: threadInfo(group, null),
       paths: scriptPaths,
       channel: publicChannel(group),
       channelHistory,
@@ -6542,6 +6697,10 @@ export function apply(ctx) {
         })
       }
 
+      if (req.method === 'GET' && sub === '/overview') {
+        return json(res, 200, taskOverview())
+      }
+
       if (req.method === 'GET' && sub === '/health') {
         let stateBytes = 0
         try {
@@ -6679,11 +6838,12 @@ export function apply(ctx) {
           json(res, 404, { ok: false, error: '派活记录不存在' })
           return
         }
-        if (old.status === 'running') {
+        const retry = retryState(old)
+        if (retry.busy) {
           json(res, 409, { ok: false, error: '这条派活还在执行中' })
           return
         }
-        if (old.status === 'success') {
+        if (retry.completed) {
           json(res, 409, { ok: false, error: '这条派活已经成功，不需要重试' })
           return
         }
@@ -6691,22 +6851,31 @@ export function apply(ctx) {
         const toBot = state.bots.find((bot) => bot.id === old.toBotId)
         const fromThread = threadById(old.fromThreadId)
         const toThread = threadById(old.toThreadId)
-        if (!fromBot || !toBot || !toThread) {
-          json(res, 400, { ok: false, error: '原派活涉及的 Bot 或会话已删除' })
+        if (!fromBot || !toBot || !retry.available) {
+          json(res, 400, { ok: false, error: '原派活涉及的 Bot 或会话不可用，请检查是否已删除或归档' })
           return
         }
-        if (!fromThread || fromThread.archived === true) {
-          json(res, 400, { ok: false, error: '原发起会话已删除或归档，无法接收回执' })
-          return
-        }
-        if (state.assignments.some((item) => item.toThreadId === toThread.id && item.status === 'running')) {
-          json(res, 409, { ok: false, error: '这个成员还在执行上一个任务' })
-          return
-        }
-        const retryCount = (Number(old.retryCount) || 0) + 1
+        const retryCount = retry.count + 1
         if (retryCount > 3) {
           json(res, 409, { ok: false, error: '同一个任务最多重试 3 次，请让老大重新拆任务' })
           return
+        }
+        // Reserve the target across asynchronous opens, then publish only when both
+        // live sessions are ready. Replaying old logs must not settle a fresh retry.
+        let parent, rec
+        pendingRetries.add(toThread.id)
+        try {
+          parent = await ensureAgent(fromThread)
+          rec = await ensureAgent(toThread)
+          foldNew(rec)
+        } catch (error) {
+          return json(res, 502, { ok: false, error: `重派会话打不开：${messageOf(error)}` })
+        } finally {
+          pendingRetries.delete(toThread.id)
+        }
+        if (!state.assignments.includes(old) || !retryState(old).canRetry ||
+            live.get(fromThread.id) !== parent || live.get(toThread.id) !== rec) {
+          return json(res, 409, { ok: false, error: '派活状态已经变化，请刷新后再试' })
         }
         const assignment = {
           id: `asg-${crypto.randomUUID()}`,
@@ -6724,26 +6893,10 @@ export function apply(ctx) {
           steps: 0,
           durationMs: 0,
           tokens: 0,
-          retryOf: old.retryOf || old.id,
+          retryOf: retry.root,
           retryCount,
         }
-        state.assignments.unshift(assignment)
-        if (state.assignments.length > MAX_ASSIGNMENTS) state.assignments.length = MAX_ASSIGNMENTS
-        toThread.assignmentId = assignment.id
-        fromThread.transcript.items.push({
-          kind: 'assignment',
-          seq: `retry-${assignment.id}`,
-          time: now(),
-          assignmentId: assignment.id,
-          action: 'dispatch',
-          status: 'running',
-          toName: toBot.name,
-          toEmoji: toBot.emoji,
-          title: old.prompt,
-          summary: '',
-          text: '',
-        })
-        const rec = await ensureAgent(toThread)
+        trackAssignment(assignment, toThread)
         const text = [
           `【重派任务】来自 ${fromBot.name}：`,
           old.prompt,
@@ -6756,8 +6909,7 @@ export function apply(ctx) {
           content: [{ type: 'text', text }],
           source: { kind: 'user' },
         }
-        if (rec.agent.status === 'running') rec.agent.steer(message)
-        else rec.agent.followup(message)
+        await sendAssignment(parent, rec, toBot, assignment, message)
         toThread.updatedAt = now()
         fromThread.updatedAt = now()
         saveStateNow()
@@ -6874,65 +7026,79 @@ export function apply(ctx) {
       }
 
       if (req.method === 'POST' && sub === '/team/cleanup') {
-        const body = await readBody(req)
-        const keepRunning = body.keepRunning !== false
-        const removedThreads = []
-        const keep = []
+        await readBody(req)
+        // Cleanup is not cancellation. A retry shares its target with old attempts,
+        // and a group dispatch uses the member's regular chat session.
+        const keep = state.assignments.filter((item) => item.status === 'running')
+        const protectedIds = new Set(state.assignments.map((item) => item.fromThreadId))
+        for (const item of keep) protectedIds.add(item.toThreadId)
+        for (const run of state.runs) {
+          if (run.status === 'running' || !/^【(?:老大派活|重派任务)】/.test(run.prompt)) protectedIds.add(run.threadId)
+        }
+        const removedThreads = new Set()
         for (const assignment of state.assignments) {
-          if (keepRunning && assignment.status === 'running') {
-            keep.push(assignment)
-            continue
-          }
           const thread = threadById(assignment.toThreadId)
-          if (thread && (thread.assignmentId === assignment.id || assignment.toThreadId === thread.id)) {
-            await disposeRec(thread.id)
-            state.runs = state.runs.filter((run) => run.threadId !== thread.id)
-            state.threads = state.threads.filter((item) => item.id !== thread.id)
-            removedThreads.push(thread.id)
-          }
+          if (!thread || thread.kind !== 'task' || thread.assignmentId !== assignment.id ||
+              thread.pinned || thread.channelId || protectedIds.has(thread.id) ||
+              pendingRetries.has(thread.id) || opening.has(thread.id)) continue
+          const rec = live.get(thread.id)
+          if (rec?.agent.status === 'running' || rec?.run || rec?.pendingQuestion || rec?.pendingApproval) continue
+          removedThreads.add(thread.id)
         }
         const before = state.assignments.length
+        // Commit the new collections before yielding to any asynchronous disposals.
         state.assignments = keep
-        state.lastThreadId = activeBot() ? firstThreadForBot(activeBot().id)?.id || state.lastThreadId : state.lastThreadId
+        state.runs = state.runs.filter((run) => !removedThreads.has(run.threadId))
+        state.threads = state.threads.filter((thread) => !removedThreads.has(thread.id))
+        if (removedThreads.has(state.lastThreadId)) {
+          state.lastThreadId = firstThreadForBot(activeBot().id)?.id ||
+            state.threads.find((thread) => thread.kind !== 'member')?.id || null
+        }
         saveStateNow()
+        await Promise.all([...removedThreads].map(disposeRec))
         return json(res, 200, {
           ok: true,
           removedAssignments: before - keep.length,
-          removedThreads: removedThreads.length,
+          removedThreads: removedThreads.size,
           keptRunning: keep.length,
         })
       }
 
       if (req.method === 'GET' && sub === '/export') {
         const thread = requireThread(String(url.searchParams.get('threadId') || ''))
-        const lines = []
+        const group = isGroup(thread)
+        const messages = group ? thread.messages : await requireHistory(thread)
+        const bot = botById(thread.botId)
+        const title = thread.title || (group ? '群聊' : '会话')
+        const formatTime = (time) => new Date(Number(time) || now()).toLocaleString('zh-CN', { hour12: false })
+        const header = [
+          `# ${title}`, '',
+          group ? `- 消息数：${messages.length}` : `- Bot：${bot.name}`,
+          `- 导出时间：${formatTime(now())}`, '', '',
+        ].join('\n')
+        const parts = [header]
+        let remaining = MAX_EXPORT_CHARS - header.length
         let count = 0
-        if (thread.kind === 'group') {
-          const title = thread.title || '群聊'
-          lines.push(`# ${title}`, '')
-          lines.push(`- 导出时间：${new Date().toLocaleString('zh-CN', { hour12: false })}`)
-          lines.push(`- 消息数：${Array.isArray(thread.messages) ? thread.messages.length : 0}`, '')
-          for (const message of Array.isArray(thread.messages) ? thread.messages : []) {
-            const bot = message.botId ? state.bots.find((item) => item.id === message.botId) : null
-            const name = bot?.name || '用户'
-            const time = new Date(Number(message.time) || now()).toLocaleString('zh-CN', { hour12: false })
-            lines.push(`## ${name} · ${time}`, '', String(message.text || '').trim(), '')
-            count += 1
-            if (lines.join('\n').length > 200_000) break
+        let truncated = false
+        for (const message of messages) {
+          const speaker = group
+            ? state.bots.find((item) => item.id === message.botId)
+            : message.kind === 'assistant' ? bot : null
+          const name = speaker?.name || (message.botId ? '已删除的 Bot' : '用户')
+          const heading = `## ${name} · ${formatTime(message.time)}\n\n`
+          const block = heading + message.text.trim() + '\n\n'
+          if (block.length > remaining) {
+            truncated = true
+            const note = '\n\n> 已达导出长度上限，后续内容已省略。\n'
+            if (remaining > heading.length + note.length) {
+              parts.push(block.slice(0, remaining - note.length).replace(/[\uD800-\uDBFF]$/, ''), note)
+              count += 1
+            } else if (remaining >= note.length) parts.push(note)
+            break
           }
-        } else {
-          const bot = state.bots.find((item) => item.id === thread.botId)
-          lines.push(`# ${thread.title || '会话'}`, '')
-          lines.push(`- Bot：${bot?.name || '未知'}`)
-          lines.push(`- 导出时间：${new Date().toLocaleString('zh-CN', { hour12: false })}`, '')
-          for (const item of thread.transcript?.items || []) {
-            if (item.kind !== 'user' && item.kind !== 'assistant') continue
-            if (!String(item.text || '').trim()) continue
-            const time = new Date(Number(item.time) || now()).toLocaleString('zh-CN', { hour12: false })
-            lines.push(`## ${item.kind === 'user' ? '用户' : bot?.name || '助手'} · ${time}`, '', String(item.text).trim(), '')
-            count += 1
-            if (lines.join('\n').length > 200_000) break
-          }
+          parts.push(block)
+          remaining -= block.length
+          count += 1
         }
         const safe = String(thread.title || 'thread')
           .replace(/[\\/:*?"<>|]/g, '_')
@@ -6942,7 +7108,8 @@ export function apply(ctx) {
           ok: true,
           filename: `dsh-${safe || 'thread'}-${date}.md`,
           count,
-          markdown: `${lines.join('\n')}\n`,
+          truncated,
+          markdown: parts.join(''),
         })
       }
 
@@ -6979,7 +7146,7 @@ export function apply(ctx) {
         const query = String(url.searchParams.get('q') || '').trim()
         const limit = Math.min(50, Math.max(1, Number(url.searchParams.get('limit')) || 30))
         if (!query) {
-          return json(res, 200, { ok: true, q: '', scope: scopeAll ? 'all' : 'thread', results: [], total: 0 })
+          return json(res, 200, { ok: true, q: '', scope: scopeAll ? 'all' : 'thread', results: [], total: 0, unavailableThreads: 0 })
         }
         const lower = query.toLowerCase()
         const targets = scopeAll
@@ -6987,6 +7154,7 @@ export function apply(ctx) {
           : [requireThread(threadIdParam)]
         const matches = []
         const memoryMatches = []
+        let unavailableThreads = 0
         const snippet = (text, query, radius = 100) => {
           const lowerText = String(text || '').toLowerCase()
           const index = lowerText.indexOf(String(query || '').toLowerCase())
@@ -7007,11 +7175,22 @@ export function apply(ctx) {
             }
           } else {
             const bot = state.bots.find((item) => item.id === thread.botId)
-            for (const item of thread.transcript?.items || []) {
-              if (item.kind !== 'user' && item.kind !== 'assistant') continue
-              if (!String(item.text || '').toLowerCase().includes(lower)) continue
+            let items
+            try {
+              items = await requireHistory(thread)
+            } catch (error) {
+              if (!scopeAll) throw error
+              unavailableThreads += 1
+              continue
+            }
+            for (const item of items) {
+              if (!item.text.toLowerCase().includes(lower)) continue
               matches.push({
-                ...publicItem(item),
+                kind: item.kind,
+                id: String(item.seq),
+                seq: item.seq,
+                time: item.time,
+                text: snippet(item.text, query, 160),
                 speaker: bot ? { id: bot.id, name: bot.name, emoji: bot.emoji } : null,
                 threadId: thread.id,
                 threadTitle: title,
@@ -7055,9 +7234,24 @@ export function apply(ctx) {
           ok: true,
           q: query,
           scope: scopeAll ? 'all' : 'thread',
+          unavailableThreads,
           total: combined.length,
           results: combined.slice(0, limit),
         })
+      }
+
+      if (req.method === 'GET' && sub === '/message/context') {
+        const thread = requireThread(url.searchParams.get('threadId'))
+        const id = url.searchParams.get('messageId')
+        const group = isGroup(thread)
+        const entries = group ? thread.messages || [] : await requireHistory(thread)
+        const at = entries.findIndex((item) => (group ? item.id : String(item.seq)) === id)
+        if (at < 0) return json(res, 404, { ok: false, error: '找不到原消息' })
+        const messages = entries.slice(Math.max(0, at - 2), at + 3).map((item) => {
+          const row = group ? publicGroupMessage(item, thread) : publicItem(item)
+          return { id: row.id, kind: row.kind, text: row.text, time: row.time, name: row.speaker?.name }
+        })
+        return json(res, 200, { ok: true, threadId: thread.id, messages })
       }
 
       if (req.method === 'GET' && sub === '/channel/messages') {
@@ -7181,13 +7375,10 @@ export function apply(ctx) {
             role = bot ? 'assistant' : 'user'
           }
         } else {
-          const item = (thread.transcript?.items || []).find(
-            (entry) => entry.id === messageId || entry.seq === messageId,
-          )
-          if (item) {
-            text = item.text || text
-            role = item.kind || role
-          }
+          const item = (await requireHistory(thread)).find((entry) => String(entry.seq) === messageId)
+          text = item?.text || ''
+          role = item?.kind || ''
+          name = role === 'assistant' ? botById(thread.botId).name : ''
         }
         if (!text) {
           json(res, 400, { ok: false, error: '找不到这条消息' })
@@ -7575,16 +7766,21 @@ export function apply(ctx) {
             child.checkpoint = null
           }
           thread.messages = []
-          thread.updatedAt = now()
+          thread.pinnedMessages = []
+          thread.pinnedMessage = null
+          thread.resetAt = thread.updatedAt = now()
           saveStateNow()
           return json(res, 200, await openThread(thread))
         }
         await disposeRec(thread.id)
         thread.sessionId = newSessionId()
         thread.created = false
+        thread.pinnedMessages = []
+        thread.pinnedMessage = null
+        thread.checkpoint = null
         thread.error = null
         thread.title = thread.title || ''
-        thread.updatedAt = now()
+        thread.resetAt = thread.updatedAt = now()
         saveStateNow()
         return json(res, 200, await openThread(thread))
       }
@@ -7886,15 +8082,7 @@ export function apply(ctx) {
       /* memory history is optional */
     }
   }
-  try {
-    const memoryRoot = path.join(stateDir, 'memory')
-    for (const name of fs.readdirSync(memoryRoot)) {
-      if (state.bots.some((bot) => bot.id === name)) continue
-      removeTree(path.join(memoryRoot, name))
-    }
-  } catch {
-    /* stale memory cleanup is best-effort */
-  }
+  // An older backup may omit newer bots. Only explicit bot deletion may remove their memories.
 
   const routeDisposer = ctx.webServer.register({
     kind: 'prefix',

@@ -21,6 +21,14 @@ DSH Bot 不是聊天壳，而是把一台 Windows 电脑上的真实工作拆给
 
 ## 核心能力
 
+### 6.34 工作台
+
+- **任务总览**从侧栏或 `Ctrl+K` 打开。按标题、Bot 或群成员搜索，切换待处理、运行中、草稿和归档视图。回车进入第一条，Esc 关闭。默认列表隐藏归档，待审批和待回答排在前面。
+- **会话草稿**分别保留文字、附件与引用。上传途中可切换任务，返回原会话再发送。关闭插件面板或重启会清空内存草稿。发送失败时若已有新草稿，可从失败提示复制原文。
+- **旧消息定位**支持私聊和群聊。点击搜索或收藏结果时，较早的消息会在独立窗口展示上下文。全局搜索会报告无法读取的会话数。
+- **今日用量**在侧栏和总览显示。达到 80% 时进度条变色，本地零点重置。查看总览不会唤醒休眠的 Bot。
+- **重派保护**按同一任务累计最多三次，重启后仍有效。清理派活记录会保留运行中的任务以及共享和群成员会话。
+
 ### 老大 + 专家团队
 
 - **Boss/lead**：唯一需要你对话的 Bot；`bot_delegate` 派活，回执自动回到它。
@@ -153,6 +161,7 @@ node scripts/bot_cli.mjs meeting status
 node scripts/bot_cli.mjs meeting run
 node scripts/bot_cli.mjs doctor            # 环境逐项诊断
 node scripts/bot_cli.mjs health            # 版本/状态/模型摘要
+node scripts/bot_cli.mjs overview          # 全部任务状态与今日额度，无需打开会话
 node scripts/bot_cli.mjs memory history --bot 老大
 node scripts/bot_cli.mjs retry --assignment <id>
 python scripts/edge.py status
@@ -194,7 +203,8 @@ python scripts/computer.py screen
 
 ```powershell
 node scripts/check-client.cjs    # 服务端/客户端语法 + client 激活守卫
-node scripts/smoke-team.mjs      # 只读 API / 团队 / 晨会 / 记忆检查
+npm test                       # 临时数据下的恢复、任务总览、派活、历史测试
+node scripts/smoke-team.mjs      # 访问运行中的桌面，bootstrap 可能打开会话并触发晨会
 node scripts/e2e-team.mjs --yes  # 可选：真实模型直答 + 派活回执（消耗额度）
 ```
 

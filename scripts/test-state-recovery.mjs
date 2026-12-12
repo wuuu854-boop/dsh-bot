@@ -5,7 +5,9 @@ import path from 'node:path'
 import { test } from 'node:test'
 import { apply } from '../index.js'
 
-for (const [reason, primary] of [['truncated JSON', '{'], ['missing threads', '{}']]) {
+for (const [reason, primary] of [
+  ['truncated JSON', '{'], ['missing threads', '{}'], ['no valid thread identities', '{"threads":[{}]}'],
+]) {
   test(`recovers the latest usable backup when state.json has ${reason}`, (t) => {
     t.mock.timers.enable({ apis: ['setTimeout', 'setInterval'] })
     const tempRoot = path.resolve(os.tmpdir())

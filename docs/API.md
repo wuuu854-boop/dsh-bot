@@ -12,6 +12,7 @@ CLI 已经覆盖常用路径：`node scripts/bot_cli.mjs ...`。
 | GET | `/state?thread=<id>` | 指定线程的快照；群聊会合并成员发言、活动、派活 |
 | GET | `/catalog` | 可选 Agent Preset、模型服务商和模型 |
 | GET | `/health` | 版本、运行时长、状态文件大小、Bot/线程/运行/派活数、live agent、模型状态、最近错误 |
+| GET | `/overview` | 返回跨 Bot 的 `threads`、`quota`、`version` 和 `ts`。群成员归并到群，不启动 Agent。每项含标题、归属、归档标志、运行标志、状态和更新时间。 |
 | GET | `/update` | 当前版本、GitHub 最新版本、是否可更新、release / zip 链接、检查时间与错误 |
 | POST | `/update/check` | 立即重新检查 GitHub Release，返回同上 |
 | GET | `/doctor` | 逐项诊断：状态目录可写、Python、Edge、模型、磁盘空间、运行时 API；返回 `checks[]` 与修复建议 |
@@ -70,8 +71,9 @@ CLI 已经覆盖常用路径：`node scripts/bot_cli.mjs ...`。
 | POST | `/channel/delete` | `{threadId}` |
 | POST | `/channel/backfill` | `{threadId, messages:[{botId, text, time}]}`（把漏掉的成员发言补进群） |
 | GET | `/channel/messages` | `?threadId=&before=&limit=`；群聊历史分页，返回 `messages/hasMore/nextBefore` |
-| GET | `/search` | `?threadId=&q=&limit=`；搜索当前会话；传 `scope=all` 搜索全部会话 |
-| GET | `/export` | `?threadId=`；导出当前会话为 Markdown（`filename` + `markdown`） |
+| GET | `/search` | `?threadId=&q=&limit=` 搜索当前会话。传 `scope=all` 搜索未归档会话及记忆，`unavailableThreads` 报告未能读取的会话数量。 |
+| GET | `/message/context` | `?threadId=&messageId=` 返回原消息和前后各至多两条对话。未找到返回 404。 |
+| GET | `/export` | `?threadId=` 导出当前会话的 `filename`、`markdown`、`count` 和 `truncated`，上限 20 万字符。 |
 | GET | `/pins` | 跨会话收藏/置顶列表，最多 100 条 |
 
 ## 团队 / 晨会
@@ -79,8 +81,8 @@ CLI 已经覆盖常用路径：`node scripts/bot_cli.mjs ...`。
 | 方法 | 路径 | body |
 |---|---|---|
 | POST | `/team/bootstrap` | 已移除（410）；不再部署固定团队，请用 `/bot/create` 按需创建专家 |
-| POST | `/team/cleanup` | `{keepRunning?}`；删除已结束派活及其线程 |
-| POST | `/assignment/retry` | `{assignmentId}`；重派失败/中断的任务，回执回到原会话 |
+| POST | `/team/cleanup` | 删除已结束派活及其独占空闲任务，始终保护运行中任务及共享、群成员会话。兼容旧参数 `keepRunning`。 |
+| POST | `/assignment/retry` | `{assignmentId}` 重派失败或中断的任务，回执回到原会话。同一原始任务最多重试三次，使用 `canRetry` 判断按钮可用性。 |
 | POST | `/meeting/run` | `{force?}`；立即补开晨会（异步，秒回 `started:true`） |
 | POST | `/meeting/reset` | 删除晨会群和记录（下次打开会重建） |
 | POST | `/meeting/config` | `{enabled?, weekdaysOnly?, onlyWhenWork?}`；晨会自动开关、工作日、是否有工作才开 |

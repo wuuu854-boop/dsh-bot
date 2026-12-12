@@ -28,6 +28,30 @@ window.__ModuleLoader__.load({
         offline: '离线',
         newTask: '新任务',
         tasks: '任务',
+        overview: '任务总览',
+        overviewFind: '搜索任务、群聊或 Bot',
+        overviewAll: '全部',
+        overviewAction: '待处理',
+        overviewRunning: '运行中',
+        overviewArchived: '已归档',
+        overviewDrafts: '草稿',
+        overviewReset: '清除筛选',
+        overviewNone: '没有符合条件的任务',
+        overviewError: '任务总览刷新失败',
+        overviewDaily: '今日用量',
+        overviewResetTime: '本地时间零点重置',
+        overviewApproval: '待审批',
+        overviewQuestion: '待回答',
+        overviewResume: '可继续',
+        overviewFailed: '失败',
+        overviewAborted: '已中断',
+        overviewSuccess: '已完成',
+        overviewIdle: '空闲',
+        overviewDraft: '草稿',
+        overviewCurrent: '当前',
+        overviewOpen: '打开任务总览',
+        searchIncomplete: '有 {n} 个会话的正文暂时无法读取',
+        exportTruncated: '内容较长，已导出截断版本',
         noTasks: '还没有任务',
         welcomeKicker: 'DSH BOT · LOCAL COMPUTER',
         welcomeTitle: '把活交给我。',
@@ -245,7 +269,7 @@ window.__ModuleLoader__.load({
   searchFailed: '搜索失败',
         searchHint: 'Ctrl K 打开命令中心；输入关键词搜索全部会话与记忆',
         commandTitle: '命令中心',
-        searchNotLoaded: '这条消息在更早的历史里，请先加载更早',
+        historyContext: '历史消息',
         searchScopeThread: '本会话',
         searchScopeAll: '全部会话',
         exportThread: '导出会话',
@@ -486,6 +510,7 @@ window.__ModuleLoader__.load({
         memoryLoadFailed: '记忆读取失败',
         memoryRetry: '重新读取',
         sendFailed: '发送失败',
+        uploadLimit: '每条消息最多 8 个附件',
         newTaskFailed: '新建任务失败',
         resetFailed: '重建失败',
         notifTitle: 'DSH 回来了',
@@ -701,6 +726,30 @@ window.__ModuleLoader__.load({
         offline: 'OFFLINE',
         newTask: 'New task',
         tasks: 'Tasks',
+        overview: 'Task overview',
+        overviewFind: 'Search tasks, groups or bots',
+        overviewAll: 'All',
+        overviewAction: 'Needs attention',
+        overviewRunning: 'Running',
+        overviewArchived: 'Archived',
+        overviewDrafts: 'Drafts',
+        overviewReset: 'Clear filters',
+        overviewNone: 'No matching tasks',
+        overviewError: 'Unable to refresh tasks',
+        overviewDaily: 'Today',
+        overviewResetTime: 'Resets at local midnight',
+        overviewApproval: 'Approval',
+        overviewQuestion: 'Question',
+        overviewResume: 'Resumable',
+        overviewFailed: 'Failed',
+        overviewAborted: 'Interrupted',
+        overviewSuccess: 'Completed',
+        overviewIdle: 'Idle',
+        overviewDraft: 'Draft',
+        overviewCurrent: 'Current',
+        overviewOpen: 'Open task overview',
+        searchIncomplete: 'Message history unavailable for {n} chats',
+        exportTruncated: 'Long conversation exported with truncation',
         noTasks: 'No tasks yet',
         welcomeKicker: 'DSH BOT · LOCAL COMPUTER',
         welcomeTitle: 'Give me the work.',
@@ -918,7 +967,7 @@ window.__ModuleLoader__.load({
   searchFailed: 'Search failed',
         searchHint: 'Ctrl K opens the command center; type to search all chats and memory',
         commandTitle: 'Command center',
-        searchNotLoaded: 'That message is in earlier history; load earlier first',
+        historyContext: 'Message context',
         searchScopeThread: 'This chat',
         searchScopeAll: 'All chats',
         exportThread: 'Export conversation',
@@ -1159,6 +1208,7 @@ window.__ModuleLoader__.load({
         memoryLoadFailed: 'Could not load memory',
         memoryRetry: 'Reload',
         sendFailed: 'Send failed',
+        uploadLimit: 'Up to 8 files per message',
         newTaskFailed: 'Could not create task',
         resetFailed: 'Rebuild failed',
         notifTitle: 'DSH is back',
@@ -2639,7 +2689,7 @@ window.__ModuleLoader__.load({
         Boolean(item.assignmentId) &&
         item.action !== 'hire' &&
         (status === 'failed' || status === 'aborted') &&
-        (Number(item.retryCount) || 0) < 3 &&
+        item.canRetry !== false && (Number(item.retryCount) || 0) < 3 &&
         typeof onRetry === 'function'
       const retry = async () => {
         if (retrying) return
@@ -3408,8 +3458,181 @@ window.__ModuleLoader__.load({
       )
     }
 
+    function HistoryContext({ messages, targetId, botName, onClose, t }) {
+      const modalRef = useFocusTrap()
+      useEffect(() => {
+        modalRef.current?.querySelector('[aria-current="true"]')?.scrollIntoView({ block: 'center' })
+      }, [targetId])
+      return h('div', { className: 'gb-modal-backdrop', onClick: (event) => {
+        if (event.target === event.currentTarget) onClose()
+      } }, h('section', {
+        className: 'gb-overview', role: 'dialog', 'aria-label': t('historyContext'), 'aria-modal': true, ref: modalRef,
+        onKeyDown: (event) => { event.stopPropagation(); if (event.key === 'Escape') onClose() },
+      },
+        h('div', { className: 'gb-overview-top' },
+          h('h2', null, t('historyContext')),
+          h('button', { type: 'button', className: 'gb-icon-btn', onClick: onClose, 'aria-label': t('close') },
+            h(Icon, { name: 'close', size: 16 }))),
+        h('div', { className: 'gb-context-list', tabIndex: 0 }, messages.map((row) =>
+          h('article', { key: row.id, 'aria-current': row.id === targetId },
+            h('strong', null, row.kind === 'user' ? t('replyYou') : row.name || botName),
+            h('time', null, new Date(row.time).toLocaleString()),
+            h('p', null, row.text)))),
+      ))
+    }
+
+    function QuotaMeter({ quota, t, compact = false }) {
+      if (!quota?.limit) return null
+      const used = Math.max(0, Number(quota.tokens) || 0)
+      const ratio = used / quota.limit
+      const label = used.toLocaleString() + ' / ' + quota.limit.toLocaleString() + ' tokens'
+      const tone = ratio >= 1 ? ' is-full' : ratio >= 0.8 ? ' is-high' : ''
+      return h('span', { className: 'gb-quota' + tone, title: label + ' · ' + t('overviewResetTime') },
+        h('span', { className: 'gb-quota-caption' },
+          h('span', null, t('overviewDaily')),
+          h('span', { className: 'gb-quota-used' }, compact ? formatTokens(used) + ' / ' + formatTokens(quota.limit) : label),
+          h('strong', null, Math.floor(ratio * 100) + '%'),
+        ),
+        h('span', { className: 'gb-quota-line' },
+          h('span', { style: { width: Math.min(100, ratio * 100) + '%' } }),
+        ),
+      )
+    }
+
+    const actionStates = new Set(['approval', 'question', 'resume', 'failed', 'aborted'])
+    const taskPriority = (item) => {
+      if (item.status === 'approval' || item.status === 'question') return 0
+      if (item.running) return 1
+      if (actionStates.has(item.status)) return 2
+      return 3
+    }
+
+    function TaskOverview({ activeId, draftIds, onOpen, onClose, t }) {
+      const modalRef = useFocusTrap()
+      const searchRef = useRef(null)
+      const [data, setData] = useState(null)
+      const [error, setError] = useState('')
+      const [retry, setRetry] = useState(0)
+      const [query, setQuery] = useState('')
+      const [filter, setFilter] = useState('All')
+      useEffect(() => { searchRef.current?.focus() }, [])
+      useEffect(() => {
+        const controller = new AbortController()
+        let timer
+        const refresh = async () => {
+          if (!document.hidden) {
+            try {
+              const result = await apiRequest('/overview', { signal: controller.signal })
+              if (controller.signal.aborted) return
+              setData(result)
+              setError('')
+            } catch (failure) {
+              if (controller.signal.aborted) return
+              setError(failure.message)
+            }
+          }
+          if (!controller.signal.aborted) timer = setTimeout(refresh, 5000)
+        }
+        refresh()
+        return () => {
+          clearTimeout(timer)
+          controller.abort()
+        }
+      }, [retry])
+      const needle = query.trim().toLocaleLowerCase()
+      const tasks = (data?.threads || []).filter((row) =>
+        !needle || [row.title || t('untitled'), ...row.owners].some((text) => text.toLocaleLowerCase().includes(needle)),
+      )
+      const filters = {
+        All: (row) => !row.archived,
+        Action: (row) => !row.archived && actionStates.has(row.status),
+        Running: (row) => !row.archived && row.running,
+        Drafts: (row) => draftIds.has(row.id),
+        Archived: (row) => row.archived,
+      }
+      const rows = tasks.filter(filters[filter]).sort((a, b) => taskPriority(a) - taskPriority(b) || b.updatedAt - a.updatedAt)
+      const open = (task) => {
+        onClose()
+        onOpen(task.id)
+      }
+      const onKeyDown = (event) => {
+        if (event.isComposing || event.nativeEvent?.isComposing) return
+        event.stopPropagation()
+        if (event.key === 'Escape') onClose()
+        if (event.target === searchRef.current && event.key === 'Enter' && rows.length) {
+          event.preventDefault()
+          open(rows[0])
+        }
+      }
+      return h('div', {
+        className: 'gb-modal-backdrop gb-overview-backdrop',
+        onClick: (event) => { if (event.target === event.currentTarget) onClose() },
+      }, h('section', {
+        ref: modalRef, role: 'dialog', 'aria-modal': true, 'aria-label': t('overview'),
+        className: 'gb-overview', onKeyDown,
+      },
+        h('div', { className: 'gb-overview-top' },
+          h(Icon, { name: 'activity', size: 20 }),
+          h('h2', null, t('overview')),
+          h('button', { type: 'button', className: 'gb-icon-btn', onClick: onClose, 'aria-label': t('close') },
+            h(Icon, { name: 'close', size: 17 })),
+        ),
+        h('label', { className: 'gb-overview-search' },
+          h(Icon, { name: 'search', size: 16 }),
+          h('input', { ref: searchRef, type: 'search', value: query, placeholder: t('overviewFind'),
+            'aria-label': t('overviewFind'), onChange: (event) => setQuery(event.target.value) }),
+        ),
+        h('div', { className: 'gb-overview-filters' },
+          Object.entries(filters).map(([key, test]) =>
+            h('button', { key, type: 'button', 'aria-pressed': filter === key, onClick: () => setFilter(key) },
+              t('overview' + key), h('span', null, tasks.filter(test).length)))),
+        error ? h('div', { role: 'alert', className: 'gb-overview-alert' },
+          t('overviewError') + ' · ' + error,
+          h('button', { type: 'button', className: 'gb-small-btn', onClick: () => {
+            searchRef.current?.focus()
+            setRetry((value) => value + 1)
+          } }, t('retry')),
+        ) : null,
+        h('div', { className: 'gb-overview-list', key: filter + ':' + needle },
+          !data && !error ? h(Spinner, { size: 18 }) : null,
+          data && !rows.length ? h('div', { className: 'gb-overview-empty' }, t('overviewNone'),
+            h('button', { type: 'button', className: 'gb-small-btn', onClick: () => { setQuery(''); setFilter('All') } }, t('overviewReset')),
+          ) : null,
+          rows.map((row) => {
+            const current = row.id === activeId
+            const status = t('overview' + row.status[0].toUpperCase() + row.status.slice(1))
+            const owners = row.owners.join(' · ')
+            return h('button', {
+              type: 'button', key: row.id, className: 'gb-overview-row', 'aria-current': current,
+              onClick: () => open(row), title: [row.title || t('untitled'), owners].join(' · '),
+            },
+              h('span', { className: 'gb-overview-avatar', 'aria-hidden': true }, row.emoji || '◉'),
+              h('span', { className: 'gb-overview-detail' },
+                h('strong', null, row.title || t('untitled')),
+                h('span', null,
+                  current ? h('b', null, t('overviewCurrent')) : null,
+                  draftIds.has(row.id) ? h('b', { className: 'gb-draft-flag' }, t('overviewDraft')) : null,
+                  row.archived ? t('overviewArchived') + ' · ' : null,
+                  row.kind === 'group' ? t('group') + ' · ' : null, owners,
+                ),
+              ),
+              h('span', { className: 'gb-overview-status is-' + row.status }, status),
+              h('time', null, formatRelative(row.updatedAt, t)),
+              h(Icon, { name: 'chevronRight', size: 14 }),
+            )
+          }),
+        ),
+        data ? h('div', { className: 'gb-overview-foot' }, h(QuotaMeter, { quota: data.quota, t }),
+          h('span', null, t('overviewResetTime'))) : null,
+      ))
+    }
+
     function Sidebar({
       bot,
+      quota,
+      offline,
+      draftIds,
+      onOverview,
       bots,
       activeBotId,
       onSelectBot,
@@ -3492,8 +3715,8 @@ window.__ModuleLoader__.load({
         h(
           'div',
           { className: 'gb-presence' },
-          h(StatusDot, { running: true }),
-          h('span', null, t('online')),
+          h(StatusDot, { running: !offline, idle: offline }),
+          h('span', null, offline ? t('offline') : t('online')),
           h('span', { className: 'gb-presence-sep' }, '·'),
           h('span', { className: 'gb-presence-model' }, bot?.tagline || bot?.modelLabel || t('modelAuto')),
         ),
@@ -3503,6 +3726,16 @@ window.__ModuleLoader__.load({
           h(Icon, { name: 'plus', size: 16 }),
           h('span', null, t('newTask')),
           h('span', { className: 'gb-new-kbd' }, 'Ctrl N'),
+        ),
+        h('button', {
+          type: 'button', className: 'gb-overview-entry', onClick: onOverview,
+          'aria-label': t('overviewOpen'), 'aria-haspopup': 'dialog',
+        },
+          h('span', { className: 'gb-overview-heading' },
+            h(Icon, { name: 'activity', size: 15 }), t('overview'),
+            h(Icon, { name: 'chevronRight', size: 14 }),
+          ),
+          h(QuotaMeter, { quota, t, compact: true }),
         ),
         h(
           'div',
@@ -3592,6 +3825,7 @@ window.__ModuleLoader__.load({
                       h(
                         'span',
                         { className: 'gb-thread-meta' },
+                        draftIds.has(thread.id) ? h('b', { className: 'gb-draft-flag' }, t('overviewDraft')) : null,
                         thread.running
                           ? t('taskRunning')
                           : thread.kind === 'group'
@@ -4212,6 +4446,7 @@ window.__ModuleLoader__.load({
       onUpload,
       onRemoveAttachment,
       uploading,
+      sending,
       onDictate,
       dictating,
       dictationAvailable,
@@ -4293,6 +4528,7 @@ window.__ModuleLoader__.load({
         }
       }, [templatesOpen])
       const submit = () => {
+        if (uploading || sending) return
         const text = String(value || '').trim()
         if (text || attached.length > 0) onSend(text, attached, difficulty)
       }
@@ -4508,6 +4744,7 @@ window.__ModuleLoader__.load({
               placeholder: running ? t('inputBusy') : t('inputPlaceholder'),
               onChange: (event) => onChange(event.target.value),
               onKeyDown: (event) => {
+                if (event.nativeEvent?.isComposing || event.nativeEvent?.keyCode === 229) return
                 if (
                   (event.key === 'Enter' && !event.shiftKey) ||
                   event.key === 'Tab'
@@ -4518,7 +4755,7 @@ window.__ModuleLoader__.load({
                     return
                   }
                 }
-                if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent?.isComposing) {
+                if (event.key === 'Enter' && !event.shiftKey) {
                   event.preventDefault()
                   submit()
                 }
@@ -4603,7 +4840,7 @@ window.__ModuleLoader__.load({
                   type: 'button',
                   className: 'gb-send-btn',
                   onClick: submit,
-                  disabled: (!String(value || '').trim() && attached.length === 0) || uploading,
+                  disabled: (!String(value || '').trim() && attached.length === 0) || uploading || sending,
                   title: sendMode === 'steer' ? t('steerHint') : t('send'),
                   'aria-label': t('send'),
                 },
@@ -5466,7 +5703,7 @@ window.__ModuleLoader__.load({
                                 t('assignmentRetryCount', { n: assignment.retryCount }),
                               )
                             : null,
-                          (Number(assignment.retryCount) || 0) < 3
+                          assignment.canRetry !== false && (Number(assignment.retryCount) || 0) < 3
                             ? h(
                                 'button',
                                 {
@@ -6782,17 +7019,106 @@ window.__ModuleLoader__.load({
       )
     }
 
+    // The selected id always comes from the displayed snapshot. A later selection
+    // supersedes an earlier one, even if the earlier request finishes last.
+    function useThreadView() {
+      const [{ snap, epoch }, setView] = useState({ snap: null, epoch: 0 })
+      const [navigating, setNavigating] = useState(false)
+      const requested = useRef(null)
+      const committed = useRef(0)
+      const isCurrent = useCallback(() => committed.current === epoch, [epoch])
+      const navigate = useCallback(async (request, expectedId) => {
+        const ticket = Symbol('navigation')
+        requested.current = ticket
+        setNavigating(true)
+        try {
+          const data = await request()
+          if (ticket !== requested.current) return false
+          if (!data?.thread?.id || (expectedId && data.thread.id !== expectedId)) {
+            throw new Error('Invalid thread response')
+          }
+          committed.current = ticket
+          setView({ snap: data, epoch: ticket })
+          return true
+        } catch (error) {
+          if (ticket !== requested.current) return false
+          throw error
+        } finally {
+          if (ticket === requested.current) {
+            requested.current = null
+            setNavigating(false)
+          }
+        }
+      }, [])
+      const setSnap = useCallback((update) => {
+        setView((view) => {
+          if (view.epoch !== epoch) return view
+          const next = typeof update === 'function' ? update(view.snap) : update
+          if (next?.thread?.id !== view.snap?.thread?.id || next?.ts < view.snap?.ts) return view
+          return { ...view, snap: next }
+        })
+      }, [epoch])
+      return { snap, setSnap, threadId: snap?.thread?.id, navigate, isCurrent, navigating, requested }
+    }
+
+    // Drafts and previews stay in this mounted panel. Async work keeps its
+    // original thread and generation, so a reset cannot resurrect an upload.
+    const emptyDraft = { text: '', files: [], quote: null, uploads: 0, sending: false, pending: null }
+    const hasDraft = (entry) => Boolean(entry.text || entry.files.length || entry.quote || entry.uploads || entry.failed)
+    function useThreadDraft(threadId, botId) {
+      const [drafts, setDrafts] = useState(() => new Map())
+      const cache = useRef(drafts)
+      const editDraft = useCallback((change, generation) => {
+        if (!threadId) return null
+        const entry = cache.current.get(threadId) || emptyDraft
+        if (generation && generation !== entry.generation) return null
+        const patch = typeof change === 'function' ? change(entry) : change
+        if (!patch) return null
+        const next = { ...entry, ...patch, botId, generation: entry.generation || {} }
+        const copy = new Map(cache.current)
+        if (hasDraft(next) || next.sending || next.pending) copy.set(threadId, next)
+        else copy.delete(threadId)
+        cache.current = copy
+        setDrafts(copy)
+        return next
+      }, [threadId, botId])
+      const forgetDrafts = useCallback((matches) => {
+        const next = new Map(cache.current)
+        for (const [id, entry] of next) {
+          if (matches(id, entry)) next.delete(id)
+        }
+        cache.current = next
+        setDrafts(next)
+      }, [])
+      const setDraft = useCallback((value) => {
+        editDraft(({ text }) => ({ text: typeof value === 'function' ? value(text) : value }))
+      }, [editDraft])
+      const setQuoteTarget = useCallback((quote) => editDraft({ quote }), [editDraft])
+      const setPending = useCallback((pending) => editDraft({ pending }), [editDraft])
+      const draftIds = useMemo(() => new Set([...drafts].filter(([, item]) => hasDraft(item)).map(([id]) => id)), [drafts])
+      return { entry: drafts.get(threadId) || emptyDraft, editDraft, forgetDrafts, setDraft, setQuoteTarget, setPending, draftIds }
+    }
+
     function App({ ctx }) {
       const tick = useLocaleTick(ctx)
       const t = useCallback((key, params) => translate(ctx, key, params), [ctx, tick])
       const [booted, setBooted] = useState(false)
       const [bootError, setBootError] = useState(null)
-      const [snap, setSnap] = useState(null)
-      const [threadId, setThreadId] = useState(null)
-      const [pending, setPending] = useState(null)
-      const [draft, setDraft] = useState('')
-      const [quoteTarget, setQuoteTarget] = useState(null)
+      const { snap, setSnap, threadId, navigate, isCurrent, navigating, requested } = useThreadView()
+      const { entry, editDraft, forgetDrafts, setDraft, setQuoteTarget, setPending, draftIds } =
+        useThreadDraft(threadId, snap?.thread?.botId)
+      const { text: draft, files: attachments, quote: quoteTarget, pending: outgoing, failed } = entry
+      const sending = navigating || entry.sending
+      const pending = outgoing && !(snap?.items || []).some(
+        (item) => item.kind === 'user' && item.text === outgoing.text &&
+          !outgoing.before.has(item.id ?? item.seq ?? item.time),
+      ) ? outgoing : null
+      const uploading = entry.uploads > 0
       const [searchOpen, setSearchOpen] = useState(false)
+      const [overviewOpen, setOverviewOpen] = useState(false)
+      const [messageJump, setMessageJump] = useState(null)
+      const [contextView, setContextView] = useState(null)
+      const [unavailableThreads, setUnavailableThreads] = useState(0)
       const [searchQuery, setSearchQuery] = useState('')
       const [searchScope, setSearchScope] = useState('thread')
       const [searchResults, setSearchResults] = useState([])
@@ -6848,15 +7174,12 @@ window.__ModuleLoader__.load({
         }
       }, [booted])
       const [pinsBusy, setPinsBusy] = useState(false)
-      const [sending, setSending] = useState(false)
       const [stopping, setStopping] = useState(false)
       const [answerBusy, setAnswerBusy] = useState(false)
       const [resuming, setResuming] = useState(false)
       const [undoing, setUndoing] = useState(false)
       const [skillBusy, setSkillBusy] = useState(null)
       const [captureBusy, setCaptureBusy] = useState(false)
-      const [attachments, setAttachments] = useState([])
-      const [uploading, setUploading] = useState(false)
       const [catalog, setCatalog] = useState(null)
       const [botEditor, setBotEditor] = useState(null)
       const [groupEditor, setGroupEditor] = useState(null)
@@ -6872,7 +7195,7 @@ window.__ModuleLoader__.load({
       })
       const [railOpen, setRailOpen] = useState(() => {
         try {
-          if (window.innerWidth <= 1020) return false
+          if (window.innerWidth <= 1100) return false
           return localStorage.getItem(STORAGE_RAIL) !== '0'
         } catch {
           return false
@@ -6914,13 +7237,17 @@ window.__ModuleLoader__.load({
         }
       }, [])
 
-      useEffect(() => {
+      React.useLayoutEffect(() => {
         setOlderItems([])
-        setHistoryHasMore(false)
-        setQuoteTarget(null)
+        setHistoryHasMore(Boolean(snap?.channelHistory?.hasMore))
+        setHistoryBusy(false)
         setPinnedOpen(false)
         historyAnchorRef.current = null
-      }, [threadId])
+        spokenReadyRef.current = false
+        prevRunningRef.current = false
+        progressRef.current = { at: Date.now(), key: '' }
+        setStalled(false)
+      }, [isCurrent])
 
       useEffect(() => {
         if (olderItems.length === 0) setHistoryHasMore(Boolean(snap?.channelHistory?.hasMore))
@@ -6968,6 +7295,7 @@ window.__ModuleLoader__.load({
           const data = await apiGet(
             `/channel/messages?threadId=${encodeURIComponent(channelId)}&before=${cursor}&limit=40`,
           )
+          if (!isCurrent()) return
           const page = Array.isArray(data.messages) ? data.messages : []
           setOlderItems((current) => {
             const seen = new Set(current.map((item) => item.id))
@@ -6975,24 +7303,22 @@ window.__ModuleLoader__.load({
           })
           setHistoryHasMore(Boolean(data.hasMore))
         } catch (error) {
+          if (!isCurrent()) return
           historyAnchorRef.current = null
           showToast(error.message)
         } finally {
-          setHistoryBusy(false)
+          if (isCurrent()) setHistoryBusy(false)
         }
-      }, [snap, olderItems, historyBusy, historyHasMore, showToast])
+      }, [snap, olderItems, historyBusy, historyHasMore, showToast, isCurrent])
 
       useEffect(() => {
         let alive = true
         setBooted(false)
         setBootError(null)
-        apiGet('/bootstrap')
-          .then((data) => {
-            if (!alive) return
-            setSnap(data)
-            setThreadId(data.thread.id)
+        navigate(() => apiGet('/bootstrap'))
+          .then((selected) => {
+            if (!alive || !selected) return
             setBooted(true)
-            spokenReadyRef.current = false
           })
           .catch((error) => {
             if (alive) setBootError(error.message)
@@ -7000,7 +7326,7 @@ window.__ModuleLoader__.load({
         return () => {
           alive = false
         }
-      }, [bootNonce])
+      }, [bootNonce, navigate])
 
       useEffect(() => {
         if (!threadId || !booted) return undefined
@@ -7018,7 +7344,7 @@ window.__ModuleLoader__.load({
           busy = true
           try {
             const data = await apiGet(`/state?thread=${encodeURIComponent(threadId)}`)
-            if (!alive) return
+            if (!alive || !isCurrent()) return
             setSnap(data)
             setOffline(false)
             const active = Boolean(
@@ -7030,18 +7356,12 @@ window.__ModuleLoader__.load({
             )
             delay = active ? 900 : 3000
           } catch (error) {
-            if (!alive) return
+            if (!alive || !isCurrent()) return
             setOffline(true)
             delay = 3000
-            if (String(error?.message || '').includes('任务不存在')) {
-              apiGet('/bootstrap')
-                .then((data) => {
-                  if (!alive || !data?.thread?.id) return
-                  setSnap(data)
-                  setThreadId(data.thread.id)
-                  setOffline(false)
-                })
-                .catch(() => undefined)
+            if (!requested.current && String(error?.message || '').includes('任务不存在')) {
+              forgetDrafts((id) => id === threadId)
+              await navigate(() => apiGet('/bootstrap')).catch(() => false)
             }
           } finally {
             busy = false
@@ -7058,21 +7378,17 @@ window.__ModuleLoader__.load({
           if (timer) clearTimeout(timer)
           document.removeEventListener('visibilitychange', onVisible)
         }
-      }, [threadId, booted])
+      }, [threadId, booted, isCurrent, navigate, requested, forgetDrafts, setSnap])
 
       useEffect(() => {
-        if (!pending || !snap) return
-        const found = (snap.items || []).some(
-          (item) => item.kind === 'user' && item.text === pending.text && item.time >= pending.at - 15_000,
-        )
-        if (found) setPending(null)
-      }, [snap, pending])
+        if (outgoing && !pending) setPending(null)
+      }, [outgoing, pending, setPending])
 
       useEffect(() => {
         if (!pending) return undefined
-        const timer = setTimeout(() => setPending(null), 20_000)
+        const timer = setTimeout(() => setPending(null), Math.max(0, pending.at + 20_000 - Date.now()))
         return () => clearTimeout(timer)
-      }, [pending])
+      }, [pending, setPending])
 
       useEffect(() => {
         const element = scrollRef.current
@@ -7215,6 +7531,7 @@ window.__ModuleLoader__.load({
         if (!threadId) return null
         try {
           const data = await apiGet(`/state?thread=${encodeURIComponent(threadId)}`)
+          if (!isCurrent()) return null
           setSnap(data)
           setOffline(false)
           return data
@@ -7222,7 +7539,7 @@ window.__ModuleLoader__.load({
           showToast(error.message)
           return null
         }
-      }, [showToast, threadId])
+      }, [showToast, threadId, isCurrent, setSnap])
 
       const undoSnapshot = useCallback(async (id) => {
         if (!id || undoing) return
@@ -7240,21 +7557,19 @@ window.__ModuleLoader__.load({
 
       const openThread = useCallback(
         async (id) => {
-          if (!id) return
-          setThreadId(id)
-          setPending(null)
-          setRailOpen(false)
-          spokenReadyRef.current = false
+          if (!id) return false
           try {
-            const data = await apiPost('/open', { threadId: id })
-            setSnap(data)
+            if (!(await navigate(() => apiPost('/open', { threadId: id }), id))) return false
+            setRailOpen(false)
             setOffline(false)
             focusComposer()
+            return true
           } catch (error) {
             showToast(error.message)
+            return false
           }
         },
-        [focusComposer, showToast],
+        [focusComposer, navigate, showToast],
       )
 
       const renameThread = useCallback(
@@ -7264,7 +7579,7 @@ window.__ModuleLoader__.load({
             const data = await apiPost('/thread/rename', { threadId, title })
             const updated = data.thread
             setSnap((current) => {
-              if (!current || !updated) return current
+              if (!current || !updated || current.thread?.id !== updated.id) return current
               return {
                 ...current,
                 thread: { ...(current.thread || {}), ...updated },
@@ -7279,7 +7594,7 @@ window.__ModuleLoader__.load({
             showToast(error.message)
           }
         },
-        [threadId, showToast, t],
+        [threadId, showToast, t, setSnap],
       )
 
       const pinThread = useCallback(
@@ -7301,7 +7616,7 @@ window.__ModuleLoader__.load({
             showToast(error.message)
           }
         },
-        [showToast],
+        [showToast, setSnap],
       )
 
       const reorderThreads = useCallback(
@@ -7314,23 +7629,24 @@ window.__ModuleLoader__.load({
             showToast(error.message)
           }
         },
-        [showToast],
+        [showToast, setSnap],
       )
 
       const archiveThread = useCallback(
         async (archived) => {
           if (!threadId) return
           try {
-            await apiPost('/thread/archive', { threadId, archived })
-            const next = archived ? await apiGet('/bootstrap') : await apiPost('/open', { threadId })
-            setSnap(next)
-            setThreadId(next.thread.id)
+            const selected = await navigate(async () => {
+              await apiPost('/thread/archive', { threadId, archived })
+              return archived ? apiGet('/bootstrap') : apiPost('/open', { threadId })
+            })
+            if (!selected) return
             showToast(archived ? t('archived') : t('unarchived'))
           } catch (error) {
             showToast(error.message)
           }
         },
-        [threadId, showToast, t],
+        [threadId, showToast, t, navigate],
       )
 
       const resumeCheckpoint = useCallback(async () => {
@@ -7345,7 +7661,7 @@ window.__ModuleLoader__.load({
         } finally {
           setResuming(false)
         }
-      }, [resuming, showToast, t, threadId])
+      }, [resuming, showToast, t, threadId, setSnap])
 
       const captureSkill = useCallback(async () => {
         if (!threadId || captureBusy) return
@@ -7359,15 +7675,20 @@ window.__ModuleLoader__.load({
         } finally {
           setCaptureBusy(false)
         }
-      }, [captureBusy, showToast, t, threadId])
+      }, [captureBusy, showToast, t, threadId, setSnap])
 
       const runSkill = useCallback(
         async (skill) => {
           if (!skill || skillBusy) return
           setSkillBusy(skill.id)
           try {
-            const data = await apiPost('/skill/run', { id: skill.id })
-            await openThread(data.threadId)
+            const selected = await navigate(async () => {
+              const data = await apiPost('/skill/run', { id: skill.id })
+              return apiPost('/open', { threadId: data.threadId })
+            })
+            if (!selected) return
+            setRailOpen(false)
+            focusComposer()
             setRightOpen(false)
             showToast(t('skillRunning'))
           } catch (error) {
@@ -7376,7 +7697,7 @@ window.__ModuleLoader__.load({
             setSkillBusy(null)
           }
         },
-        [openThread, showToast, skillBusy, t],
+        [navigate, focusComposer, showToast, skillBusy, t],
       )
 
       const deleteSkill = useCallback(async (skill) => {
@@ -7388,40 +7709,31 @@ window.__ModuleLoader__.load({
         } catch (error) {
           showToast(error.message)
         }
-      }, [showToast, t])
+      }, [showToast, t, setSnap])
 
       const createTask = useCallback(async () => {
         try {
-          const data = await apiPost('/new', {})
-          setSnap(data)
-          setThreadId(data.thread.id)
-          setDraft('')
-          setPending(null)
-          spokenReadyRef.current = false
+          if (!(await navigate(() => apiPost('/new', { botId: snap?.activeBotId })))) return
           setRailOpen(false)
           focusComposer()
         } catch (error) {
           showToast(`${t('newTaskFailed')}: ${error.message}`)
         }
-      }, [focusComposer, showToast, t])
+      }, [focusComposer, navigate, showToast, t, snap?.activeBotId])
 
       const selectBot = useCallback(
         async (botId) => {
-          if (!botId) return
+          if (!botId) return false
           try {
-            const data = await apiPost('/bot/select', { botId })
-            setSnap(data)
-            setThreadId(data.thread.id)
-            setDraft('')
-            setPending(null)
-            setAttachments([])
-            spokenReadyRef.current = false
+            if (!(await navigate(() => apiPost('/bot/select', { botId })))) return false
             focusComposer()
+            return true
           } catch (error) {
             showToast(error.message)
+            return false
           }
         },
-        [focusComposer, showToast],
+        [focusComposer, navigate, showToast],
       )
 
       const openBotEditor = useCallback(
@@ -7447,38 +7759,30 @@ window.__ModuleLoader__.load({
             memberIds: data.memberIds,
           }
           if (data.threadId) {
-            const next = await apiPost('/channel/update', { threadId: data.threadId, ...payload })
-            setSnap(next)
-            setThreadId(next.thread.id)
+            await navigate(() => apiPost('/channel/update', { threadId: data.threadId, ...payload }), data.threadId)
             setGroupEditor(null)
             showToast(t('groupUpdated'))
           } else {
-            const next = await apiPost('/channel/create', payload)
-            setSnap(next)
-            setThreadId(next.thread.id)
+            await navigate(() => apiPost('/channel/create', payload))
             setGroupEditor(null)
-            setDraft('')
-            setPending(null)
-            setAttachments([])
             showToast(t('groupCreated'))
           }
         },
-        [showToast, t],
+        [showToast, t, navigate],
       )
 
       const deleteGroup = useCallback(
         async (group) => {
           if (!group?.id) return
-          const next = await apiPost('/channel/delete', { threadId: group.id })
-          setSnap(next)
-          setThreadId(next.thread.id)
+          await navigate(async () => {
+            const next = await apiPost('/channel/delete', { threadId: group.id })
+            forgetDrafts((id) => id === group.id)
+            return next
+          })
           setGroupEditor(null)
-          setDraft('')
-          setPending(null)
-          setAttachments([])
           showToast(t('groupDeleted'))
         },
-        [showToast, t],
+        [showToast, t, navigate, forgetDrafts],
       )
 
       const openGroupEditor = useCallback(
@@ -7495,13 +7799,13 @@ window.__ModuleLoader__.load({
       const retryModel = useCallback(async () => {
         try {
           await apiPost('/model/refresh', {})
-          const boot = await apiGet('/bootstrap')
-          setSnap(boot)
+          const boot = await refreshSnapshot()
+          if (!boot) return
           showToast(boot.modelReady ? t('modelConnected') : t('modelMissingHint'))
         } catch (error) {
           showToast(error.message)
         }
-      }, [showToast, t])
+      }, [refreshSnapshot, showToast, t])
 
       const insertMention = useCallback((name) => {
         setDraft((previous) => {
@@ -7509,7 +7813,7 @@ window.__ModuleLoader__.load({
           return `${base}@${name} `
         })
         requestAnimationFrame(() => inputRef.current?.focus())
-      }, [])
+      }, [setDraft])
 
       const saveBot = useCallback(
         async (data) => {
@@ -7524,39 +7828,33 @@ window.__ModuleLoader__.load({
                 showToast(t('botUpdated'))
               }
             } else {
-              const next = await apiPost('/bot/create', data)
-              setSnap(next)
-              setThreadId(next.thread.id)
+              await navigate(() => apiPost('/bot/create', data))
               setBotEditor(null)
-              setDraft('')
-              setPending(null)
-              setAttachments([])
               showToast(t('botCreated'))
             }
           } catch (error) {
             throw error
           }
         },
-        [refreshSnapshot, showToast, t],
+        [refreshSnapshot, showToast, t, navigate],
       )
 
       const deleteBot = useCallback(
         async (bot) => {
           if (!bot?.id) return
           try {
-            const next = await apiPost('/bot/delete', { botId: bot.id })
-            setSnap(next)
-            setThreadId(next.thread.id)
+            await navigate(async () => {
+              const next = await apiPost('/bot/delete', { botId: bot.id })
+              forgetDrafts((id, item) => item.botId === bot.id)
+              return next
+            })
             setBotEditor(null)
-            setDraft('')
-            setPending(null)
-            setAttachments([])
             showToast(t('botDeleted'))
           } catch (error) {
             throw error
           }
         },
-        [showToast, t],
+        [showToast, t, navigate, forgetDrafts],
       )
 
       useEffect(() => {
@@ -7579,32 +7877,32 @@ window.__ModuleLoader__.load({
           if (!thread) return
           if (!window.confirm(t('deleteConfirm'))) return
           try {
-            await apiPost('/delete', { threadId: thread.id })
-            const data = await apiGet('/bootstrap')
-            setSnap(data)
-            setThreadId(data.thread.id)
-            setPending(null)
-            spokenReadyRef.current = false
+            await navigate(async () => {
+              await apiPost('/delete', { threadId: thread.id })
+              forgetDrafts((id) => id === thread.id)
+              return apiGet('/bootstrap')
+            })
           } catch (error) {
             showToast(error.message)
           }
         },
-        [showToast, t],
+        [showToast, t, navigate, forgetDrafts],
       )
 
       const resetTask = useCallback(async () => {
         if (!threadId) return
         if (!window.confirm(t('resetConfirm'))) return
         try {
-          const data = await apiPost('/reset', { threadId })
-          setSnap(data)
-          setPending(null)
-          spokenReadyRef.current = false
+          await navigate(async () => {
+            const data = await apiPost('/reset', { threadId })
+            forgetDrafts((id) => id === threadId)
+            return data
+          }, threadId)
           showToast(t('sessionReset'))
         } catch (error) {
           showToast(`${t('resetFailed')}: ${error.message}`)
         }
-      }, [showToast, t, threadId])
+      }, [showToast, t, threadId, navigate, forgetDrafts])
 
       const requestNotifications = useCallback(() => {
         if (noticePermissionRef.current) return
@@ -7620,38 +7918,50 @@ window.__ModuleLoader__.load({
 
       const uploadFiles = useCallback(
         async (fileList) => {
-          const files = Array.from(fileList || []).slice(0, 6)
+          const files = Array.from(fileList || [])
           if (files.length === 0) return
-          setUploading(true)
-          for (const file of files) {
-            if (file.size > 20 * 1024 * 1024) {
-              showToast(t('uploadTooLarge'))
-              continue
+          const batch = editDraft(({ uploads, files: attached }) => {
+            const slots = Math.max(0, 8 - attached.length - uploads)
+            if (files.length > slots) {
+              files.length = slots
+              showToast(t('uploadLimit'))
             }
+            return files.length ? { uploads: uploads + files.length } : null
+          })
+          if (!batch) return
+          for (const file of files) {
+            let attachment = null
             try {
+              if (file.size > 20 * 1024 * 1024) {
+                showToast(t('uploadTooLarge'))
+                continue
+              }
               const data = await new Promise((resolve, reject) => {
                 const reader = new FileReader()
                 reader.onload = () => resolve(String(reader.result || ''))
                 reader.onerror = () => reject(reader.error || new Error('read failed'))
+                reader.onabort = () => reject(new Error('read cancelled'))
                 reader.readAsDataURL(file)
               })
               const result = await apiPost('/upload', { name: file.name, data })
               const preview = String(file.type || '').startsWith('image/') && data.length <= 6_000_000 ? data : null
-              setAttachments((previous) =>
-                [...previous, { name: result.name, path: result.path, bytes: result.bytes, preview }].slice(0, 8),
-              )
+              attachment = { name: result.name, path: result.path, bytes: result.bytes, preview }
             } catch (error) {
               showToast(`${t('uploadFailed')}: ${error.message}`)
+            } finally {
+              editDraft((current) => ({
+                uploads: current.uploads - 1,
+                files: attachment ? [...current.files, attachment] : current.files,
+              }), batch.generation)
             }
           }
-          setUploading(false)
         },
-        [showToast, t],
+        [showToast, t, editDraft],
       )
 
       const removeAttachment = useCallback((target) => {
-        setAttachments((previous) => previous.filter((file) => file.path !== target))
-      }, [])
+        editDraft(({ files }) => ({ files: files.filter((file) => file.path !== target) }))
+      }, [editDraft])
 
       const dictationAvailable = Boolean(snap?.voiceAvailable)
       const [dictating, setDictating] = useState(false)
@@ -7677,7 +7987,7 @@ window.__ModuleLoader__.load({
           text: truncateText(item.text || '', 160),
         })
         inputRef.current?.focus()
-      }, [])
+      }, [setQuoteTarget])
 
       const pinChatMessage = useCallback(
         async (item) => {
@@ -7713,18 +8023,18 @@ window.__ModuleLoader__.load({
             showToast(error.message)
           }
         },
-        [snap, threadId, showToast, t],
+        [snap, threadId, showToast, t, setSnap],
       )
 
       useEffect(() => {
         if (!searchOpen) return undefined
         const query = searchQuery.trim()
-        if (!query) {
-          setSearchResults([])
-          return undefined
-        }
-        let alive = true
+        setUnavailableThreads(0)
         setSearchError('')
+        setSearchBusy(Boolean(query))
+        setSearchResults([])
+        if (!query) return undefined
+        let alive = true
         const timer = setTimeout(async () => {
           setSearchBusy(true)
           try {
@@ -7732,7 +8042,9 @@ window.__ModuleLoader__.load({
             if (searchScope === 'all') params.set('scope', 'all')
             else if (threadId) params.set('threadId', threadId)
             const data = await apiGet(`/search?${params.toString()}`)
-            if (alive) setSearchResults(Array.isArray(data.results) ? data.results : [])
+            if (!alive) return
+            setSearchResults(Array.isArray(data.results) ? data.results : [])
+            setUnavailableThreads(Number(data.unavailableThreads) || 0)
           } catch (error) {
             if (alive) {
               setSearchResults([])
@@ -7765,21 +8077,44 @@ window.__ModuleLoader__.load({
         return () => window.removeEventListener('keydown', onKeyDown)
       }, [])
 
-      const jumpToMessage = useCallback((messageId) => {
-        if (!messageId) return false
-        const target = document.getElementById(`gb-msg-${messageId}`)
-        if (!target) return false
-        target.scrollIntoView({ behavior: 'smooth', block: 'center' })
-        target.classList.add('is-flash')
-        setTimeout(() => target.classList.remove('is-flash'), 1400)
-        return true
-      }, [])
+      const jumpToMessage = useCallback((id, destination = threadId) => {
+        if (id != null) setMessageJump({ id: String(id), threadId: destination })
+      }, [threadId])
+
+      useEffect(() => {
+        setContextView(null)
+        if (!messageJump) return
+        if (messageJump.threadId !== threadId) {
+          setMessageJump(null)
+          return
+        }
+        const controller = new AbortController()
+        const frame = requestAnimationFrame(async () => {
+          const target = document.getElementById(`gb-msg-${messageJump.id}`)
+          if (target) {
+            target.scrollIntoView({ behavior: 'smooth', block: 'center' })
+            target.classList.add('is-flash')
+            setTimeout(() => target.classList.remove('is-flash'), 1400)
+          } else {
+            try {
+              const params = new URLSearchParams({ threadId, messageId: messageJump.id })
+              const data = await apiRequest('/message/context?' + params, { signal: controller.signal })
+              if (!controller.signal.aborted && data.threadId === threadId) {
+                setContextView({ ...messageJump, messages: data.messages })
+              }
+            } catch (error) {
+              if (!controller.signal.aborted) showToast(error.message)
+            }
+          }
+        })
+        return () => { cancelAnimationFrame(frame); controller.abort() }
+      }, [messageJump, threadId, showToast])
 
       const openSearchResult = useCallback(
         async (item) => {
           setSearchOpen(false)
           if (item.kind === 'memory') {
-            await selectBot(item.botId)
+            if (!await selectBot(item.botId)) return
             setTab('memory')
             setRightOpen(true)
             return
@@ -7788,16 +8123,8 @@ window.__ModuleLoader__.load({
             await openThread(item.threadId)
             return
           }
-          if (item.threadId && item.threadId !== threadId) {
-            await openThread(item.threadId)
-            setTimeout(() => {
-              if (!jumpToMessage(item.id)) showToast(t('searchNotLoaded'))
-            }, 420)
-            return
-          }
-          setTimeout(() => {
-            if (!jumpToMessage(item.id)) showToast(t('searchNotLoaded'))
-          }, 60)
+          if (item.threadId && item.threadId !== threadId && !await openThread(item.threadId)) return
+          jumpToMessage(item.id, item.threadId)
         },
         [jumpToMessage, openThread, selectBot, showToast, t, threadId],
       )
@@ -7813,7 +8140,7 @@ window.__ModuleLoader__.load({
           anchor.download = data.filename || 'dsh-thread.md'
           anchor.click()
           setTimeout(() => URL.revokeObjectURL(url), 2_000)
-          showToast(t('exported'))
+          showToast(t(data.truncated ? 'exportTruncated' : 'exported'))
         } catch (error) {
           showToast(`${t('exportFailed')}: ${error.message}`)
         }
@@ -7835,16 +8162,8 @@ window.__ModuleLoader__.load({
       const openPin = useCallback(
         async (pin) => {
           setPinsOpen(false)
-          if (pin.threadId !== threadId) {
-            await openThread(pin.threadId)
-            setTimeout(() => {
-              if (!jumpToMessage(pin.id)) showToast(t('searchNotLoaded'))
-            }, 420)
-            return
-          }
-          setTimeout(() => {
-            if (!jumpToMessage(pin.id)) showToast(t('searchNotLoaded'))
-          }, 60)
+          if (pin.threadId !== threadId && !await openThread(pin.threadId)) return
+          jumpToMessage(pin.id, pin.threadId)
         },
         [jumpToMessage, openThread, showToast, t, threadId],
       )
@@ -7868,14 +8187,17 @@ window.__ModuleLoader__.load({
             showToast(error.message)
           }
         },
-        [threadId, showToast],
+        [threadId, showToast, setSnap],
       )
 
       const send = useCallback(
         async (raw, extraFiles, level = difficulty) => {
           const text = String(raw || '').trim()
-          const files = Array.isArray(extraFiles) ? extraFiles : attachments
-          if ((!text && files.length === 0) || !threadId || sending) return
+          // Welcome and retry shortcuts must never submit a draft's private files.
+          const fromComposer = Array.isArray(extraFiles)
+          const files = fromComposer ? extraFiles : []
+          const quote = fromComposer ? quoteTarget : null
+          if ((!text && files.length === 0) || !threadId || !isCurrent() || sending || uploading) return
           const attachmentLines = files
             .map((file) => {
               const label = String(file.name || '附件').replace(/[\[\]]/g, '').trim() || '附件'
@@ -7888,30 +8210,37 @@ window.__ModuleLoader__.load({
             files.length > 0
               ? `${text || '请查看附件。'}\n\n附件：\n${attachmentLines.join('\n')}`
               : text
+          const request = editDraft((current) => {
+            if (current.sending || current.uploads) return null
+            return fromComposer ? { sending: true, text: '', files: [], quote: null } : { sending: true }
+          })
+          if (!request) return
           requestNotifications()
-          setSending(true)
-          setDraft('')
-          setPending({ text: text || '请查看附件。', at: Date.now(), difficulty: level })
+          const before = new Set((snap.items || []).filter((item) => item.kind === 'user').map((item) => item.id ?? item.seq ?? item.time))
+          setPending({ text: messageText, quote, at: Date.now(), before })
           stickRef.current = true
           setStick(true)
           try {
-            await apiPost('/send', { threadId, text: messageText, replyTo: quoteTarget?.id || null, difficulty: level })
-            setAttachments([])
-            setQuoteTarget(null)
+            await apiPost('/send', { threadId, text: messageText, replyTo: quote?.id || null, difficulty: level })
+            editDraft({ sending: false }, request.generation)
             setTimeout(() => {
+              if (!isCurrent()) return
               apiGet(`/state?thread=${encodeURIComponent(threadId)}`)
                 .then((data) => setSnap(data))
                 .catch(() => undefined)
             }, 450)
           } catch (error) {
-            setPending(null)
-            setDraft(text)
-            showToast(`${t('sendFailed')}: ${error.message}`)
-          } finally {
-            setSending(false)
+            const restored = editDraft((current) => ({
+              sending: false,
+              pending: null,
+              ...(current.text || current.files.length || current.quote || current.uploads
+                ? { failed: messageText }
+                : { text: fromComposer ? draft : text, files, quote }),
+            }), request.generation)
+            if (restored) showToast(`${t('sendFailed')}: ${error.message}`)
           }
         },
-        [attachments, difficulty, requestNotifications, sending, showToast, t, threadId, quoteTarget],
+        [draft, difficulty, editDraft, isCurrent, quoteTarget, requestNotifications, sending, setPending, setSnap, showToast, snap, t, threadId, uploading],
       )
 
       const stop = useCallback(async () => {
@@ -7937,7 +8266,7 @@ window.__ModuleLoader__.load({
         } finally {
           setStopping(false)
         }
-      }, [showToast, stopping, t, threadId])
+      }, [showToast, stopping, t, threadId, setSnap, setPending])
 
       const submitAnswer = useCallback(
         async (answers) => {
@@ -7957,7 +8286,7 @@ window.__ModuleLoader__.load({
             setAnswerBusy(false)
           }
         },
-        [answerBusy, showToast, snap?.question, threadId],
+        [answerBusy, showToast, snap?.question, threadId, setSnap],
       )
 
       const submitApproval = useCallback(
@@ -7977,7 +8306,7 @@ window.__ModuleLoader__.load({
             setAnswerBusy(false)
           }
         },
-        [answerBusy, showToast, snap?.approval, threadId],
+        [answerBusy, showToast, snap?.approval, threadId, setSnap],
       )
 
       const retryAssignment = useCallback(
@@ -7996,7 +8325,7 @@ window.__ModuleLoader__.load({
             return null
           }
         },
-        [threadId, showToast, t],
+        [threadId, showToast, t, setSnap],
       )
 
       const retry = useCallback(() => {
@@ -8087,7 +8416,7 @@ window.__ModuleLoader__.load({
             }
           : null
       const pendingItem = pending
-        ? { kind: 'user', seq: 'pending', time: pending.at, text: pending.text, pending: true }
+        ? { kind: 'user', seq: 'pending', time: pending.at, text: pending.text, quote: pending.quote, pending: true }
         : null
 
       const reasoningGroups = new Map()
@@ -8230,6 +8559,12 @@ window.__ModuleLoader__.load({
       }
       const quickActions = [
         {
+          id: 'overview',
+          icon: 'activity',
+          label: t('overview'),
+          run: () => { setSearchOpen(false); setOverviewOpen(true) },
+        },
+        {
           id: 'new',
           icon: 'plus',
           label: t('newTask'),
@@ -8311,8 +8646,19 @@ window.__ModuleLoader__.load({
               onClick: () => setRailOpen(false),
             })
           : null,
+        contextView?.threadId === threadId ? h(HistoryContext, {
+          messages: contextView.messages, targetId: contextView.id, botName: snap.bot?.name,
+          onClose: () => setMessageJump(null), t,
+        }) : null,
+        overviewOpen ? h(TaskOverview, {
+          activeId: thread.id, draftIds, onOpen: openThread, onClose: () => setOverviewOpen(false), t,
+        }) : null,
         h(Sidebar, {
           bot: snap.bot,
+          quota: snap.quota,
+          offline,
+          draftIds,
+          onOverview: () => setOverviewOpen(true),
           bots: snap.bots || [],
           activeBotId: snap.activeBotId || snap.bot?.id,
           onSelectBot: selectBot,
@@ -8504,6 +8850,7 @@ window.__ModuleLoader__.load({
           h(
             'div',
             { className: 'gb-chat-view' },
+            toast ? h(Toast, { message: toast, onClose: () => setToast(null), t }) : null,
             h(
               'div',
               { className: 'gb-chat-scroll', ref: scrollRef },
@@ -8587,7 +8934,28 @@ window.__ModuleLoader__.load({
                 h('span', { className: 'gb-mention-hint' }, t('groupHint')),
               )
             : null,
+          failed
+            ? h(
+                'div',
+                { className: 'gb-stall-banner', role: 'alert' },
+                h(Icon, { name: 'alert', size: 14 }),
+                h('span', { style: { overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' } },
+                  `${t('sendFailed')} · ${failed}`),
+                h('button', {
+                  type: 'button',
+                  className: 'gb-small-btn',
+                  onClick: async () => showToast(await copyText(failed) ? t('copied') : t('copyFailed')),
+                }, t('copy')),
+                h('button', {
+                  type: 'button',
+                  className: 'gb-icon-btn',
+                  'aria-label': t('close'),
+                  onClick: () => editDraft({ failed: null }),
+                }, h(Icon, { name: 'close', size: 13 })),
+              )
+            : null,
           h(Composer, {
+            key: threadId,
             value: draft,
             onChange: setDraft,
             onSend: send,
@@ -8606,6 +8974,7 @@ window.__ModuleLoader__.load({
             onUpload: uploadFiles,
             onRemoveAttachment: removeAttachment,
             uploading,
+            sending,
             onDictate: toggleDictation,
             dictating,
             dictationAvailable,
@@ -8755,6 +9124,8 @@ window.__ModuleLoader__.load({
                 h(
                   'div',
                   { className: 'gb-search-results' },
+                  unavailableThreads > 0 ? h('div', { className: 'gb-search-hint', role: 'status' },
+                    t('searchIncomplete', { n: unavailableThreads })) : null,
                   searchBusy
                     ? h('div', { className: 'gb-search-empty' }, h(Spinner, { size: 14 }))
                     : searchError
@@ -8895,7 +9266,6 @@ window.__ModuleLoader__.load({
               ),
             )
           : null,
-        toast ? h(Toast, { message: toast, onClose: () => setToast(null), t }) : null,
       )
     }
 
@@ -9298,7 +9668,8 @@ body:has(.gb-root) #hax-log { opacity: .18 !important; }
 .gb-topbar { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 62px; flex: none; padding: 9px 22px 9px 26px; border-bottom: 1px solid var(--gb-line); background: #080908 !important; -webkit-app-region: no-drag; }
 .gb-topbar button, .gb-topbar textarea { -webkit-app-region: no-drag; }
 .gb-topbar-left { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; min-width: 0; }
-.gb-topbar-title { min-width: 0; }
+.gb-topbar-title { min-width: 0; max-width: 100%; }
+.gb-topbar-status > .gb-mono { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .gb-topbar-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14.5px; font-weight: 620; letter-spacing: -.01em; cursor: text; }
 .gb-topbar-input { width: min(420px, 42vw); padding: 3px 7px; border: 1px solid var(--gb-line-strong); border-radius: 6px; outline: 0; background: var(--gb-bg); color: var(--gb-text); font: inherit; font-size: 14.5px; font-weight: 620; letter-spacing: -.01em; }
 .gb-topbar-status { display: flex; align-items: center; gap: 6px; margin-top: 3px; font-size: 9.5px; letter-spacing: .06em; color: var(--gb-faint); }
@@ -9901,7 +10272,7 @@ body:has(.gb-root) #hax-log { opacity: .18 !important; }
 .gb-deck-error { display: flex; align-items: flex-start; gap: 7px; margin-top: 14px; padding: 9px; border: 1px solid color-mix(in srgb, var(--gb-error) 25%, var(--gb-line)); border-radius: 7px; color: var(--gb-error); font-size: 9px; line-height: 1.55; }
 
 /* misc */
-.gb-toast { position: fixed; left: 50%; bottom: 96px; z-index: 100; pointer-events: none; display: flex; align-items: center; gap: 8px; max-width: min(520px, 88vw); transform: translateX(-50%); padding: 9px 13px; border: 1px solid var(--gb-line-strong); border-radius: 9px; background: color-mix(in srgb, var(--gb-overlay) 94%, transparent); color: var(--gb-text); font-size: 10.5px; box-shadow: 0 18px 50px rgba(0,0,0,.4); animation: gb-fade .2s ease both; }
+.gb-toast { position: absolute; left: 50%; top: 12px; z-index: 10; pointer-events: none; display: flex; align-items: center; gap: 8px; width: max-content; max-width: min(520px, 94%); translate: -50% 0; padding: 9px 13px; border: 1px solid var(--gb-line-strong); border-radius: 9px; background: color-mix(in srgb, var(--gb-overlay) 94%, transparent); color: var(--gb-text); font-size: 12px; box-shadow: 0 18px 50px rgba(0,0,0,.4); animation: gb-fade .2s ease both; }
 .gb-toast-text { min-width: 0; overflow-wrap: anywhere; }
 .gb-toast-close { display: grid; place-items: center; width: 20px; height: 20px; flex: none; padding: 0; border: 0; border-radius: 5px; background: transparent; color: var(--gb-faint); pointer-events: auto; }
 .gb-toast-close:hover { background: color-mix(in srgb, var(--gb-line) 55%, transparent); color: var(--gb-text); }
@@ -10065,6 +10436,88 @@ body:has(.gb-root) #hax-log { opacity: .18 !important; }
   .gb-member-picks { grid-template-columns: 1fr; }
   .gb-mention-hint { display: none; }
 }
+/* History and cross-bot overview */
+.gb-context-list { overflow: auto; padding: 4px 0 16px; }
+.gb-context-list article { padding: 12px; border-radius: 10px; font-size: 13px; }
+.gb-context-list article[aria-current=true] { background: var(--gb-panel-2); box-shadow: inset 3px 0 0 var(--gb-signal); }
+.gb-context-list time { margin-left: 12px; color: var(--gb-muted); font-size: 11px; }
+.gb-context-list p { margin: 6px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.65; }
+.gb-root .gb-overview-search input:focus-visible { outline: none; }
+.gb-thread-meta .gb-draft-flag { margin-right: 5px; }
+.gb-root .gb-overview-entry { display: grid; gap: 9px; width: 100%; flex: none; margin-top: 9px; padding: 11px 12px; border: 1px solid var(--gb-line); border-radius: 11px; text-align: left; background: var(--gb-panel); color: var(--gb-text); }
+.gb-overview-entry:hover { border-color: var(--gb-line-strong); background: var(--gb-panel-2); }
+.gb-overview-heading, .gb-overview-top, .gb-overview-search, .gb-overview-foot, .gb-quota-caption { display: flex; align-items: center; gap: 8px; }
+.gb-overview-heading { font-size: 12.5px; font-weight: 620; }
+.gb-overview-heading svg:first-child, .gb-overview-top > svg, .gb-overview-detail b { color: var(--gb-signal); }
+.gb-overview-heading svg:last-child, .gb-overview-top button { margin-left: auto; color: var(--gb-muted); }
+.gb-quota { display: grid; gap: 6px; flex: 1; --fill: var(--gb-signal); }
+.gb-quota.is-high { --fill: var(--gb-warn); }
+.gb-quota.is-full { --fill: var(--gb-error); }
+.gb-quota-caption { color: var(--gb-muted); font-size: 11px; font-variant-numeric: tabular-nums; }
+.gb-overview-entry .gb-quota-caption { font-size: 10px; gap: 5px; }
+.gb-quota-used { margin-left: auto; }
+.gb-quota-caption strong { color: var(--gb-text); }
+.gb-quota-line { display: block; height: 3px; border-radius: 2px; background: var(--gb-line); overflow: hidden; }
+.gb-quota-line > span { display: block; height: 100%; background: var(--fill); }
+.gb-root .gb-draft-flag { color: var(--gb-warn); font-weight: 600; }
+.gb-overview { width: min(660px, 100%); max-height: min(720px, 100%); display: flex; flex-direction: column; padding: 0 22px; border-radius: 18px; border: 1px solid var(--gb-line-strong); background: var(--gb-panel); box-shadow: 0 22px 65px rgba(0,0,0,.32); }
+.gb-overview-top { padding: 19px 0 15px; gap: 10px; }
+.gb-overview-top h2 { margin: 0; color: var(--gb-text); font-size: 18px; font-weight: 640; }
+.gb-overview-search { padding: 0 12px; height: 40px; flex: none; border: 1px solid var(--gb-line-strong); background: var(--gb-bg); color: var(--gb-muted); border-radius: 9px; }
+.gb-overview-search:focus-within, .gb-overview button:focus-visible, .gb-overview-entry:focus-visible { outline: 2px solid color-mix(in srgb, var(--gb-signal) 65%, transparent); outline-offset: -2px; }
+.gb-overview-search input { border: 0; outline: 0; padding: 0; width: 100%; font: inherit; font-size: 13px; background: transparent; color: var(--gb-text); }
+.gb-overview-search input::placeholder { color: var(--gb-muted); }
+.gb-overview-filters { display: flex; gap: 4px; flex-wrap: wrap; padding: 12px 0; border-bottom: 1px solid var(--gb-line); }
+.gb-overview-filters button { background: transparent; padding: 7px 10px; font-size: 12px; color: var(--gb-muted); border: 0; border-radius: 7px; }
+.gb-overview-filters button span { padding-left: 6px; font-variant-numeric: tabular-nums; font-size: 11px; }
+.gb-overview-filters button:hover, .gb-overview-row:hover { background: var(--gb-panel-2); color: var(--gb-text); }
+.gb-overview-filters button[aria-pressed=true] { background: color-mix(in srgb, var(--gb-signal) 13%, var(--gb-panel)); color: var(--gb-signal); font-weight: 600; }
+.gb-overview-list { overflow-y: auto; min-height: 68px; padding: 4px 0 8px; scrollbar-width: thin; }
+.gb-overview-list .gb-overview-row { display: grid; grid-template-columns: 34px minmax(0,1fr) auto 70px 15px; width: 100%; text-align: left; align-items: center; padding: 12px 9px; gap: 12px; border-radius: 9px; border: none; background: transparent; color: var(--gb-muted); }
+.gb-overview-list .gb-overview-row:hover, .gb-overview-list .gb-overview-row[aria-current=true] { background: var(--gb-panel-2); }
+.gb-overview-avatar { height: 34px; display: grid; place-items: center; background: color-mix(in srgb, var(--gb-muted) 9%, transparent); border-radius: 10px; font-size: 17px; }
+.gb-overview-detail { display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; font-size: 11px; }
+.gb-overview-detail > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gb-overview-detail strong { font-size: 13.5px; font-weight: 550; color: var(--gb-text); }
+.gb-overview-detail b { margin-right: 7px; }
+.gb-overview-status, .gb-overview-row time { font-size: 11px; text-align: right; }
+.gb-overview-status { display: inline-flex; gap: 6px; align-items: center; }
+.gb-overview-status::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+.gb-overview-status.is-approval, .gb-overview-status.is-question, .gb-overview-status.is-resume { color: var(--gb-warn); }
+.gb-overview-status.is-failed, .gb-overview-status.is-aborted, .gb-overview-alert { color: var(--gb-error); }
+.gb-overview-status.is-running { color: var(--gb-signal); }
+.gb-overview-status.is-success::before { background: var(--gb-success); }
+.gb-overview-alert, .gb-overview-empty { display: flex; align-items: center; justify-content: center; gap: 12px; font-size: 13px; padding: 20px 0; }
+.gb-overview-foot { padding: 14px 0 18px; gap: 26px; border-top: 1px solid var(--gb-line); color: var(--gb-muted); font-size: 11px; }
+@media (max-width: 620px) {
+  .gb-root .gb-overview-backdrop { padding: 10px; }
+  .gb-overview { padding: 0 12px; }
+  .gb-overview-filters { gap: 2px; }
+  .gb-overview-filters button { padding: 7px 6px; }
+  .gb-overview-list .gb-overview-row { grid-template-columns: 30px minmax(0,1fr) auto; padding: 10px 6px; gap: 8px; }
+  .gb-overview-row time, .gb-overview-row > svg, .gb-overview-foot > span:last-child { display: none; }
+}
+@media (max-width: 760px) {
+  .gb-topbar { gap: 8px; }
+  .gb-topbar-meta { gap: 6px; }
+  .gb-topbar-meta .gb-topbar-pill { display: none; }
+}
+@media (max-width: 540px) {
+  .gb-topbar { flex-direction: column; align-items: stretch; }
+  .gb-topbar-meta { justify-content: flex-start; flex-wrap: wrap; }
+  .gb-topbar-meta .gb-theme-picker { margin-left: auto; }
+  .gb-topbar-name { font-size: 14px; }
+  .gb-topbar-members { max-height: 46px; overflow-y: auto; }
+}
+@media (max-height: 710px) {
+  .gb-rail { padding-top: 9px; padding-bottom: 7px; overflow-y: auto; }
+  .gb-rail .gb-brand { padding-bottom: 9px; }
+  .gb-rail .gb-section-label { margin-top: 10px; }
+  .gb-rail .gb-rail-foot { gap: 1px; padding-top: 5px; }
+  .gb-rail .gb-thread-list { min-height: 100px; }
+  .gb-rail .gb-bot-strip, .gb-rail .gb-new-btn { flex-shrink: 0; }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .gb-root *, .gb-root *::before, .gb-root *::after { animation-duration: .001ms !important; animation-iteration-count: 1 !important; transition-duration: .001ms !important; scroll-behavior: auto !important; }
 }
@@ -10132,7 +10585,7 @@ body:has(.gb-root) #hax-log { opacity: .18 !important; }
               stack: String(error?.stack || '').slice(0, 4000),
               componentStack: String(info?.componentStack || '').slice(0, 4000),
               at: Date.now(),
-              version: '6.33.0',
+              version: '6.34.0',
             }
             try {
               localStorage.setItem('dsh-bot-last-error', JSON.stringify(payload))
@@ -10153,7 +10606,7 @@ body:has(.gb-root) #hax-log { opacity: .18 !important; }
                 message: String(error?.message || error || ''),
                 stack: String(error?.stack || ''),
                 at: new Date().toISOString(),
-                version: '6.33.0',
+                version: '6.34.0',
               },
               null,
               2,

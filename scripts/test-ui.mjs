@@ -1,0 +1,259 @@
+// Run with React 18, react-dom 18 and playwright installed in an isolated test directory.
+// No DSH host, user profile, network or model is used.
+import assert from 'node:assert/strict'
+import fs from 'node:fs'
+import path from 'node:path'
+import { createRequire } from 'node:module'
+import { fileURLToPath } from 'node:url'
+
+const require = createRequire(process.env.DSH_TEST_DEPS ? path.resolve(process.env.DSH_TEST_DEPS, 'package.json') : import.meta.url)
+const { chromium } = require('playwright')
+const browser = await chromium.launch(process.env.DSH_TEST_BROWSER ? { executablePath: process.env.DSH_TEST_BROWSER } : {})
+const output = process.env.DSH_TEST_OUTPUT
+if (output) fs.mkdirSync(output, { recursive: true })
+const page = await browser.newPage({ viewport: { width: 1320, height: 820 }, reducedMotion: 'reduce' })
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
+const errors = []
+page.on('pageerror', (error) => errors.push(error.message))
+page.on('console', (message) => {
+  if (message.type() === 'error' && !message.text().startsWith('Failed to load resource')) errors.push(message.text().slice(0, 160))
+})
+page.setDefaultTimeout(4500)
+const bots = [
+  { id: 'lead', name: '老大', emoji: '👑', role: 'lead', modelLabel: '本地测试' },
+  { id: 'writer', name: '文案', emoji: '✍️', role: 'member' },
+  { id: 'research', name: '研究员', emoji: '🔎', role: 'member' },
+]
+const quota = { day: 'local', tokens: 16400, limit: 20000 }
+const threads = [
+  ['a', '整理本周的工作记录', 0, 'success'],
+  ['b', '复核交付清单', 0, 'resume'],
+  ['c', '准备周报', 0, 'idle'],
+  ['d', '整理访谈纪要', 1, 'question'],
+  ['e', '调研同类产品的更新记录', 2, 'running'],
+  ['f', '团队晨会', 0, 'idle', 'group'],
+  ['g', '上个月的归档', 0, 'success', 'task', true],
+].map(([id, title, n, status, kind = 'task', archived = false], i) => ({
+  id, title, kind, archived, botId: bots[n].id, running: status === 'running', status,
+  owners: kind === 'group' ? bots.map((bot) => bot.name) : [bots[n].name],
+  emoji: kind === 'group' ? '☀️' : bots[n].emoji, updatedAt: Date.now() - (i + 1) * 1200000,
+}))
+const messages = { a: [{ kind: 'user', id: '1', seq: 1, text: '请整理周一到周五的记录。', time: Date.now() - 60000 }] }
+function snapshot(id) {
+  const thread = threads.find((item) => item.id === id)
+  const bot = bots.find((item) => item.id === thread.botId)
+  return {
+    ok: true, bot, bots, activeBotId: bot.id, quota, thread, items: messages[id] || [],
+    threads: threads.filter((row) => row.botId === bot.id || row.kind === 'group'),
+    modelReady: true, roster: bots, ts: Date.now(), stats: {}, budget: {}, assignments: [], skills: [],
+  }
+}
+const sends = []
+let delayOpen = false, failOpen = false, failSend = false, failOverview = false
+const pages = new Set()
+await page.route('**/*', async (route) => {
+  const req = route.request()
+  const url = new URL(req.url())
+  if (url.hostname !== 'bot.invalid') return route.abort()
+  if (url.pathname === '/') return route.fulfill({ contentType: 'text/html', body: '<!doctype html><meta charset="utf-8"><style>body{margin:0}</style><div id="root"></div>' })
+  const api = url.pathname.replace('/dsh-bot/api', '')
+  pages.add(api)
+  const body = req.postDataJSON() || {}
+  const json = (data, status = 200) => route.fulfill({ status, json: data })
+  if (api === '/bootstrap') return json(snapshot('a'))
+  if (api === '/state') return json(snapshot(url.searchParams.get('thread')))
+  if (api === '/overview') return failOverview ? json({ ok: false, error: '模拟断网' }, 503) : json({ ok: true, threads, quota })
+  if (api === '/open') {
+    if (delayOpen && body.threadId === 'b') await sleep(500)
+    if (failOpen) return json({ ok: false, error: '模拟打开失败' }, 503)
+    return json(snapshot(body.threadId))
+  }
+  if (api === '/upload') {
+    await sleep(550)
+    return json({ ok: true, name: body.name, path: 'D:/mock/' + body.name, bytes: 3 })
+  }
+  if (api === '/send') {
+    sends.push(body)
+    if (failSend) { await sleep(350); return json({ ok: false, error: '模拟发送失败' }, 409) }
+    const items = messages[body.threadId] ||= []
+    const seq = items.length + 1
+    items.push({ kind: 'user', seq, id: String(seq), time: Date.now(), text: body.text })
+    return json({ ok: true })
+  }
+  if (api === '/search') return json({ ok: true, results: [
+    { threadId: 'a', id: '0', kind: 'user', text: '最早的消息', time: 100 },
+  ], unavailableThreads: 2 })
+  if (api === '/message/context') {
+    assert.equal(url.searchParams.get('threadId'), 'a')
+    assert.equal(url.searchParams.get('messageId'), '0')
+    return json({ ok: true, threadId: 'a', messages: [{ id: '0', kind: 'user', text: '最早的消息全文', time: 100 }] })
+  }
+  errors.push('Unexpected endpoint ' + api)
+  return json({ ok: false }, 404)
+})
+const find = (selector) => page.locator(selector)
+const capture = async (name) => {
+  if (output) await page.screenshot({ path: path.join(output, name + '.png'), animations: 'disabled' })
+}
+const threadButton = (name) => find('.gb-thread-main').filter({ hasText: name })
+const titleIs = (name) => find('.gb-topbar-name').filter({ hasText: name }).waitFor()
+const composer = find('textarea.gb-input')
+const overview = find('.gb-overview-entry')
+const rows = find('.gb-overview-row')
+const filterBy = (word) => find('.gb-overview-filters button').filter({ hasText: word }).click()
+const checkBox = async (selector) => {
+  const box = await find(selector).boundingBox()
+  const { width, height } = page.viewportSize()
+  assert.ok(box && box.width > 0 && box.height > 0 && box.x >= -1 && box.y >= -1 &&
+    box.x + box.width <= width + 1 && box.y + box.height <= height + 1, selector + ' clipped: ' + JSON.stringify(box))
+}
+try {
+  await page.goto('http://bot.invalid/')
+  for (const lib of ['react','react-dom']) {
+    await page.addScriptTag({ path: path.join(path.dirname(require.resolve(lib)), 'umd', lib + '.production.min.js') })
+  }
+  await page.evaluate(() => {
+    localStorage.setItem('dsh-bot-guide-v1', '1')
+    localStorage.setItem('dshbot.autoOpened.v3', '1')
+    window.__ModuleLoader__ = { load({ factory }) {
+      const mod = factory((name) => ({ react: window.React, 'react-dom': window.ReactDOM })[name])
+      mod.apply({
+        effect: (fn) => fn(), layout: { selectPanel() {} },
+        locale: { register() {}, bind: () => (key) => key, getLocale: () => ({ id: 'zh' }), subscribe() {} },
+        slots: { inject: (_, fn) => fn(), register({ name }, Page) {
+          if (name === 'main') window.ReactDOM.createRoot(document.querySelector('#root')).render(window.React.createElement(Page))
+        } },
+      })
+    } }
+  })
+  await page.addScriptTag({ path: fileURLToPath(new URL('../client.js', import.meta.url)) })
+  await titleIs('整理本周')
+  await composer.fill('留在第一个任务')
+  await capture('workspace')
+  await overview.click()
+  await rows.first().waitFor()
+  assert.equal(await rows.count(), 6)
+  assert.match(await rows.first().textContent(), /待回答/)
+  assert.match(await find('.gb-overview .gb-quota').textContent(), /82%/)
+  await checkBox('.gb-overview')
+  await capture('overview')
+  await filterBy('待处理')
+  assert.equal(await rows.count(), 2)
+  await filterBy('运行中')
+  assert.match(await rows.innerText(), /调研/)
+  await filterBy('草稿')
+  assert.match(await rows.innerText(), /整理本周/)
+  await filterBy('已归档')
+  assert.match(await rows.innerText(), /上个月/)
+  await filterBy('全部')
+  const search = find('.gb-overview-search input')
+  await search.fill('没有这个任务')
+  await find('.gb-overview-empty button').click()
+  await search.fill('研究员')
+  assert.equal(await rows.count(), 2)
+  await search.press('Enter')
+  await titleIs('调研同类')
+  assert.equal(await composer.inputValue(), '')
+  await overview.click()
+  await rows.filter({ hasText: '整理本周' }).click()
+  await titleIs('整理本周')
+  assert.equal(await composer.inputValue(), '留在第一个任务')
+  console.log('PASS overview filters, quota, search, keyboard, cross-bot navigation and draft isolation')
+
+  delayOpen = true
+  await threadButton('复核').click()
+  await threadButton('准备周报').click()
+  await titleIs('准备周报')
+  await sleep(610)
+  assert.equal(await find('.gb-topbar-name').textContent(), '准备周报')
+  delayOpen = false
+  failOpen = true
+  await threadButton('复核').click()
+  await find('.gb-toast').filter({ hasText: '模拟打开失败' }).waitFor()
+  failOpen = false
+  await composer.fill('测试附件')
+  await find('.gb-composer input[type=file]').setInputFiles({ name: 'notes.txt', mimeType: 'text/plain', buffer: Buffer.from('abc') })
+  await find('.gb-attach-busy').waitFor()
+  await composer.press('Enter')
+  assert.equal(sends.length, 0)
+  await threadButton('整理本周').click()
+  await titleIs('整理本周')
+  await sleep(650)
+  assert.equal(await find('.gb-attach-chip').count(), 0)
+  await threadButton('准备周报').click()
+  await find('.gb-attach-chip').waitFor()
+  assert.equal(await composer.inputValue(), '测试附件')
+  await composer.press('Enter')
+  await find('.gb-user:not(.is-pending) .gb-user-text').filter({ hasText: '测试附件' }).waitFor()
+  await find('.gb-user.is-pending').waitFor({ state: 'detached' })
+  assert.equal(await find('.gb-user').count(), 1)
+  assert.equal(sends.length, 1)
+  assert.equal(sends[0].threadId, 'c')
+  assert.match(sends[0].text, /notes\.txt/)
+  console.log('PASS stale and failed navigation, delayed upload, Enter guard, exact payload, pending deduplication')
+  failSend = true
+  await composer.fill('发送会失败')
+  await composer.press('Enter')
+  await composer.fill('下一条草稿')
+  await find('.gb-toast').filter({ hasText: '模拟发送失败' }).waitFor()
+  const notice = await find('.gb-toast').boundingBox()
+  assert.ok(notice.y + notice.height < (await composer.boundingBox()).y)
+  await find('.gb-toast-close').click()
+  assert.equal(await composer.inputValue(), '下一条草稿')
+  failSend = false
+  await threadButton('整理本周').click()
+  await titleIs('整理本周')
+  await composer.press('Enter')
+  await threadButton('复核').click()
+  await titleIs('复核')
+  await sleep(720)
+  assert.match(await find('.gb-topbar-name').innerText(), /复核/)
+  assert.equal(sends.at(-1).threadId, 'a')
+  console.log('PASS failed send preserves subsequent edits and delayed snapshots do not replace a new task')
+  failOverview = true
+  await page.keyboard.press('Control+k')
+  await find('.gb-command-item').filter({ hasText: '任务总览' }).click()
+  await find('.gb-overview-alert').waitFor()
+  assert.equal(await rows.count(), 0)
+  failOverview = false
+  await find('.gb-overview-alert button').click()
+  await rows.first().waitFor()
+  await page.keyboard.press('Escape')
+  await find('.gb-overview').waitFor({ state: 'detached' })
+  await page.keyboard.press('Control+k')
+  await find('.gb-search-overlay input').fill('最早')
+  await find('.gb-search-hint').filter({ hasText: '有 2 个会话' }).waitFor()
+  await find('.gb-search-item').click()
+  await find('.gb-context-list [aria-current=true]').filter({ hasText: '最早的消息全文' }).waitFor()
+  await titleIs('整理本周')
+  await page.keyboard.press('Escape')
+  await find('.gb-context-list').waitFor({ state: 'detached' })
+  await threadButton('复核').click()
+  await titleIs('复核')
+  for (const [width, height] of [[1060, 650], [600, 640], [390, 710]]) {
+    await page.setViewportSize({ width, height })
+    await checkBox('.gb-send-btn')
+    const title = await find('.gb-topbar-name').boundingBox()
+    const tools = await find('.gb-topbar-meta').boundingBox()
+    assert.ok(title.width > 30 && (title.x + title.width <= tools.x + 1 || title.y + title.height <= tools.y), 'Title overlaps toolbar')
+    await checkBox('.gb-theme-trigger')
+    if (width === 390) await capture('phone-workspace')
+    await find('.gb-rail-toggle').click()
+    await overview.click()
+    await rows.first().waitFor()
+    await checkBox('.gb-overview')
+    await checkBox('.gb-overview-search')
+    assert.ok(await find('.gb-overview').evaluate((el) => el.scrollWidth <= el.clientWidth + 1))
+    if (width === 390) await capture('narrow')
+    await page.keyboard.press('Escape')
+    await find('.gb-rail-backdrop').click({ position: { x: width - 5, y: 100 } })
+  }
+  assert.deepEqual(errors, [])
+  console.log('PASS failure recovery, partial search, old-message context, 1060/600/390 px, zero page errors')
+} catch (error) {
+  await capture('failure')
+  console.error(errors, [...pages], (await find('body').innerText()).slice(0, 340))
+  throw error
+} finally {
+  await browser.close()
+}

@@ -1,4 +1,10 @@
-# DSH Bot v6.33.0
+# DSH Bot v6.34.0
+
+## Task overview and reliability
+
+Open Task overview from the sidebar or Ctrl+K. Find tasks across bots, review pending decisions, resume interrupted work and check daily usage. Drafts stay in memory while the panel is mounted. History search, export, retry limits and state recovery now have isolated regression tests.
+
+Run `npm test` for server tests. The browser suite uses React 18.3.1, React DOM 18.3.1 and Playwright 1.56.1 installed in a separate directory. Set `DSH_TEST_DEPS` to that directory. Use `DSH_TEST_BROWSER` for a local Chromium executable or install Playwright Chromium. Run `npm run test:ui`. See `.github/workflows/checks.yml` for the exact commands.
 
 **An open-source GrokBot alternative that runs a real bot team on your own Windows machine, inside DeepSeek Harness.**
 
