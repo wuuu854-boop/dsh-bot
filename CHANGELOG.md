@@ -1,5 +1,13 @@
 # Changelog
 
+## 6.36.0 — 2026-12-15
+
+- Added native DSH Computer Use to Bot tasks. The new Desktop panel shows the actual model, host route, pending user permissions and recent readbacks. It supports automatic, observation-only and off modes.
+- Added the scoped `bot-desktop` skill for PTC, standalone programs and direct CUA. DSH remains responsible for application and system input permissions. Explicit model choices now survive catalog refreshes.
+- Require fresh, in-window observations. Prevent competing writes, stale control IDs and repeated submissions on unchanged screens. Include nested calls in task budgets.
+- Added `界面验收：` and `UI check:` assertions, review status, safe restart instructions and a session-free `desktop` CLI command. Redact native payloads in Bot activity records and keep desktop notification content to counters and status.
+- Added offline regressions and a disposable [Windows practice app](docs/COMPUTER_CONTROL.md).
+
 ## 6.35.0 — 2026-12-15
 
 - Added search pagination, result counts and failed-page retry. The UI requests compact group snippets and fetches full context when needed.

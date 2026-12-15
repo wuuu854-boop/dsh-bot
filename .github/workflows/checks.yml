@@ -23,8 +23,8 @@ jobs:
         run: node scripts/check-web-batch.cjs
       - name: Cross-browser driver guards
         run: node scripts/check-browser-driver.cjs
-      - name: Recovery, task overview, delegation and history
-        run: node --test scripts/test-state-recovery.mjs scripts/test-overview.mjs scripts/test-dispatch.mjs scripts/test-history.mjs
+      - name: Recovery, task overview, delegation, history and Computer Use
+        run: npm test
       - name: CLI syntax
         run: node --check scripts/bot_cli.mjs
       - name: Python syntax

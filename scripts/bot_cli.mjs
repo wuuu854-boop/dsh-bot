@@ -5,6 +5,7 @@
  *   node scripts/bot_cli.mjs bots
  *   node scripts/bot_cli.mjs tasks [--bot NAME]
  *   node scripts/bot_cli.mjs status [--thread ID]
+ *   node scripts/bot_cli.mjs desktop --thread ID [--mode auto|inspect|off]
  *   node scripts/bot_cli.mjs send --thread ID --text "..."
  *   node scripts/bot_cli.mjs group create --name "增长复盘" --members "DSH,AI 调度"
  *   node scripts/bot_cli.mjs group list
@@ -125,6 +126,7 @@ async function main() {
         'bots',
         'tasks [--bot NAME]',
         'overview',
+        'desktop --thread ID [--mode auto|inspect|off]',
         'groups',
         'status [--thread ID]',
         'doctor',
@@ -147,6 +149,20 @@ async function main() {
   }
 
   // Diagnostics and the overview must not open a session or start a morning meeting.
+  if (command === 'desktop') {
+    const threadId = flag('thread')
+    const change = argv.some((arg) => arg === '--mode' || arg.startsWith('--mode='))
+    const mode = flag('mode')
+    if (!threadId || threadId.startsWith('--') || (change && !['auto', 'inspect', 'off'].includes(mode))) {
+      print({ ok: false, error: 'desktop --thread ID [--mode auto|inspect|off]' }, 1)
+      return
+    }
+    const result = change
+      ? await request('POST', '/desktop/mode', { threadId, mode })
+      : await request('GET', '/desktop?thread=' + encodeURIComponent(threadId))
+    print(result.data, result.data?.ok ? 0 : 1)
+    return
+  }
   if (['doctor', 'health', 'overview'].includes(command)) {
     const result = await request('GET', '/' + command)
     print(result.data, result.data?.ok ? 0 : 1)

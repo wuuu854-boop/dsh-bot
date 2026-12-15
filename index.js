@@ -5,9 +5,10 @@ import crypto from 'node:crypto'
 import { execFile, execFileSync } from 'node:child_process'
 import { createRequire } from 'node:module'
 import { fileURLToPath } from 'node:url'
+import { DesktopSession, desktopChecks, desktopInfo, desktopMethod, desktopModes, desktopPrompt, hasDesktopHost, hasHostSkill, normalizeDesktop, observeConsent, registerDesktopSkill } from './scripts/computer-use.mjs'
 
 const PACKAGE_NAME = '@local/dsh-bot'
-const VERSION = '6.35.0'
+const VERSION = '6.36.0'
 const API_PREFIX = '/dsh-bot/api'
 const STATE_VERSION = 2
 const DEFAULT_BOT_ID = 'bot-default'
@@ -70,7 +71,7 @@ function toolSignature(name, args) {
   } catch {
     text = ''
   }
-  return `${name}:${String(text || '').slice(0, 1_200)}`
+  return name + ':' + crypto.createHash('sha256').update(String(text || '')).digest('hex')
 }
 
 function repeatedCycle(history) {
@@ -359,10 +360,24 @@ export function apply(ctx) {
     run.status = 'aborted'
     run.endedAt = now()
     run.error = '宿主重启，本轮已中断'
+    if (run.desktop) {
+      const thread = state.threads.find((item) => item.id === run.threadId)
+      for (const step of run.desktop.recent) {
+        if (step.status === 'running') step.status = 'unknown'
+      }
+      if (thread && !thread.checkpoint && run.startedAt >= (thread.resetAt || 0) &&
+          state.runs.find((item) => item.threadId === run.threadId) === run) {
+        thread.checkpoint = {
+          runId: run.id, at: run.endedAt, prompt: run.prompt, error: run.error,
+          lastTool: run.desktop.recent.at(-1)?.method || '', lastAssistant: run.summary,
+        }
+      }
+    }
     interruptedRuns += 1
   }
   if (interruptedAssignments > 0 || interruptedRuns > 0) saveStateSoon()
   const live = new Map()
+  const desktopLease = { owner: null, epoch: 0 }
   const historyCache = new WeakMap()
   const opening = new Map()
   const failures = new Map()
@@ -524,6 +539,7 @@ export function apply(ctx) {
           reasoningEffort: typeof thread.reasoningEffort === 'string' ? thread.reasoningEffort : null,
           difficulty: normalizeDifficulty(thread.difficulty),
           error: typeof thread.error === 'string' ? thread.error : null,
+          desktopMode: desktopModes.includes(thread.desktopMode) ? thread.desktopMode : 'auto',
           checkpoint: normalizeCheckpoint(thread.checkpoint),
         }))
         .filter((thread) => {
@@ -659,6 +675,7 @@ export function apply(ctx) {
       presetId: textValue(raw.presetId, 80) || null,
       provider: textValue(raw.provider, 120) || null,
       model: textValue(raw.model, 120) || null,
+      modelPinned: Boolean(raw.modelPinned && raw.provider && raw.model),
       reasoningEffort: textValue(raw.reasoningEffort, 40) || null,
       workspace: isAbsoluteDirectory(raw.workspace) ? raw.workspace : null,
       role: raw.role === 'lead' ? 'lead' : 'member',
@@ -930,6 +947,7 @@ export function apply(ctx) {
             }))
         : [],
       verification: normalizeVerification(raw.verification),
+      desktop: normalizeDesktop(raw.desktop),
       tools: Array.isArray(raw.tools)
         ? raw.tools
             .filter((item) => item && typeof item === 'object')
@@ -973,6 +991,7 @@ export function apply(ctx) {
       botId: botIds.has(raw.botId) ? raw.botId : DEFAULT_BOT_ID,
       title,
       prompt,
+      desktopMode: desktopModes.includes(raw.desktopMode) ? raw.desktopMode : null,
       steps: Array.isArray(raw.steps)
         ? raw.steps.filter((step) => typeof step === 'string').slice(0, 24).map((step) => step.slice(0, 400))
         : [],
@@ -1023,6 +1042,7 @@ export function apply(ctx) {
       presetId: bot.presetId,
       provider: bot.provider,
       model: bot.model,
+      modelPinned: Boolean(bot.modelPinned),
       modelLabel: prettyModel(bot.model),
       reasoningEffort: bot.reasoningEffort,
       workspace: botWorkspace(bot),
@@ -1118,8 +1138,10 @@ export function apply(ctx) {
       const tmp = `${stateFile}.tmp`
       fs.writeFileSync(tmp, JSON.stringify(state, null, 2), 'utf8')
       fs.renameSync(tmp, stateFile)
+      return true
     } catch (error) {
       console.error('[dsh-bot] cannot save state', error)
+      return false
     }
   }
 
@@ -1193,6 +1215,7 @@ export function apply(ctx) {
       updatedAt: stamp,
       created: false,
       presetId: null,
+      desktopMode: 'auto',
       kind: kind === 'routine' ? 'routine' : 'task',
       channelId: null,
       memberIds: [],
@@ -1245,6 +1268,7 @@ export function apply(ctx) {
       errors: run.errors,
       summary: run.summary,
       verification: run.verification,
+      desktop: run.desktop || null,
       evidenceCount: (run.evidence || []).length,
       inputTokens: run.inputTokens || 0,
       outputTokens: run.outputTokens || 0,
@@ -1286,6 +1310,7 @@ export function apply(ctx) {
       botId: skill.botId,
       title: skill.title,
       prompt: skill.prompt,
+      desktopMode: skill.desktopMode || null,
       steps: skill.steps,
       workflow: skill.workflow,
       params: skill.params,
@@ -1326,7 +1351,16 @@ export function apply(ctx) {
     }
   }
 
+  // PTC can retain a CUA object under any alias between calls. Source matching
+  // cannot reliably distinguish which programs read the screen.
+  function privateProgram(name) {
+    return name === 'cua' || name === 'cua_run_code' || (name === 'run_code' && hasDesktopHost(ctx))
+  }
+
   function auditArgsSummary(name, args) {
+    if (privateProgram(name)) {
+      return name === 'cua' ? JSON.stringify({ method: desktopMethod(args?.method) }) : '{}'
+    }
     if (!args || typeof args !== 'object') return ''
     if (name === 'write' || name === 'edit') {
       return JSON.stringify({
@@ -2020,7 +2054,16 @@ export function apply(ctx) {
     if (status === 'success' && state.notify.successMode === 'failures') return
     if (status === 'success' && inQuietHours(state.notify)) return
     const bot = botById(rec.thread.botId)
-    const line = status === 'success' ? '完成' : status === 'aborted' ? '中断' : status === 'blocked' ? '卡住' : '失败'
+    const review = status === 'success' && run.desktop && run.verification?.status !== 'passed'
+    const line = review ? '待复核' : status === 'success' ? '完成' : status === 'aborted' ? '中断' : status === 'blocked' ? '卡住' : '失败'
+    if (run.desktop) {
+      // Window text can be reflected in the user prompt or the model reply.
+      // Existing opt-in notifications only need counts and the review state.
+      const { actions, rechecked, pending } = run.desktop
+      sendQQNotification('DSH 桌面任务 · ' + line,
+        '桌面操作 ' + actions + ' 次，已复查 ' + rechecked + ' 次，待复查 ' + pending + ' 次。请在本机查看结果。')
+      return
+    }
     const text = [
       `Bot：${bot.name}`,
       `任务：${truncate(run.prompt, 260)}`,
@@ -2127,6 +2170,7 @@ export function apply(ctx) {
       budgetReason: '',
     }
     rec.run = run
+    rec.desktop.reset(text, rec.thread.desktopMode)
     rec.lastAssistantText = ''
     rec.lastTool = ''
     rec.thread.checkpoint = null
@@ -2140,6 +2184,7 @@ export function apply(ctx) {
     const checks = []
     const haystack = `${run.summary || ''}\n${(run.evidence || []).map((item) => item.output).join('\n')}`
     for (const line of String(prompt || '').split(/\r?\n/)) {
+      if (/^[ \t]*(?:界面验收|UI check)[：:]/i.test(line)) continue
       const index = line.search(/验收\s*[：:]/)
       if (index < 0) continue
       const rule = line.slice(index).replace(/^验收\s*[：:]\s*/, '').trim()
@@ -2192,21 +2237,28 @@ export function apply(ctx) {
       !/(已修复|已解决|已处理|fixed|resolved|success)/i.test(summary)
     baseChecks.push({ name: '最终回复无失败声明', ok: !contradiction, detail: contradiction ? 'summary reports failure' : '' })
     if (run.toolCalls > 0) {
-      baseChecks.push({ name: '有工具证据', ok: (run.evidence || []).length > 0, detail: `${(run.evidence || []).length} results` })
+      baseChecks.push({ name: '有工具证据', ok: (run.evidence || []).length > 0 || run.desktop?.observations > 0, detail: `${(run.evidence || []).length} results` })
     }
     const explicit = acceptanceChecks(run.prompt, run)
-    const checks = [...baseChecks, ...explicit]
+    const desktop = desktopChecks(run.desktop)
+    const uiMatched = run.desktop?.expectation === 'matched'
+    const checks = [...baseChecks, ...explicit, ...desktop]
     const baseOk = baseChecks.every((check) => check.ok)
     let status = 'needs_review'
     if (run.status !== 'success' || summary.length < 8) status = 'failed'
-    else if (explicit.length > 0 && explicit.every((check) => check.ok) && baseOk) status = 'passed'
+    else if ((explicit.length > 0 || uiMatched) && explicit.every((check) => check.ok) && baseOk) status = 'passed'
     else if (explicit.some((check) => !check.ok) || (run.errors || 0) > 0) status = 'failed'
     else if (!baseOk) status = 'needs_review'
+    const missing = desktop.filter((check) => !check.ok)
+    if (missing.length && status !== 'failed') status = 'needs_review'
     return {
       status,
       method: 'rules',
       at: now(),
-      note: explicit.length
+      note: missing.length ? missing.map((check) => check.detail).join(' · ')
+        : uiMatched && status === 'passed' ? '最终目标窗口符合界面验收条件。'
+        : run.desktop && !explicit.length ? '已回读窗口。请核对实际业务结果。'
+        : explicit.length
         ? `${explicit.filter((check) => check.ok).length}/${explicit.length} 条显式验收通过`
         : '没有写显式验收条件；只确认了正常结束、无错误和有回复，语义正确性需要人工确认',
       checks,
@@ -2452,7 +2504,7 @@ export function apply(ctx) {
       checkRunBudget(rec)
       const stamp = now()
       const idle = stamp - (rec.lastActivityAt || stamp)
-      if (idle > STALL_MS && stamp - (rec.stallNotifiedAt || 0) > STALL_MS) {
+      if (!rec.desktop.consent && !rec.pendingApproval && idle > STALL_MS && stamp - (rec.stallNotifiedAt || 0) > STALL_MS) {
         rec.stallNotifiedAt = stamp
         const text = `【看门狗】已经 ${Math.round(idle / 60_000)} 分钟没有新动作。检查后台 job/卡住的命令；能换路就换路；不要停在等待。`
         pushNotice(rec, `看门狗：${Math.round(idle / 60_000)} 分钟没有新动作，已提醒换路`, 'warn', rec.transcript.lastSeq || 0, stamp)
@@ -2477,7 +2529,7 @@ export function apply(ctx) {
           at: stamp,
           prompt: rec.run.prompt,
           lastAssistant: rec.lastAssistantText || '',
-          lastTool: rec.lastTool || '',
+          lastTool: rec.run.desktop?.recent.at(-1)?.method || rec.lastTool || '',
           error: '运行中自动检查点',
         }
         saveStateSoon()
@@ -2566,6 +2618,8 @@ export function apply(ctx) {
       ? 'aborted'
       : 'failed'
     run.summary = textValue(rec.lastAssistantText || run.summary, 4_000)
+    run.desktop = rec.desktop.finish()
+    rec.programKeys.clear()
     run.verification = verifyRun(run)
     rec.run = null
     if (run.status !== 'success') {
@@ -2574,7 +2628,7 @@ export function apply(ctx) {
         at: run.endedAt,
         prompt: run.prompt,
         lastAssistant: run.summary,
-        lastTool: rec.lastTool || '',
+        lastTool: run.desktop?.recent.at(-1)?.method || rec.lastTool || '',
         error: textValue(error || rec.lastError?.message || run.reason, 1_000),
       }
     } else {
@@ -2584,13 +2638,13 @@ export function apply(ctx) {
     if (rec.thread.skillId) {
       const skill = state.skills.find((item) => item.id === rec.thread.skillId)
       if (skill) {
-        if (run.status === 'success') skill.successes = (skill.successes || 0) + 1
+        if (run.status === 'success' && (!run.desktop || run.verification?.status === 'passed')) skill.successes = (skill.successes || 0) + 1
         else skill.failures = (skill.failures || 0) + 1
         skill.updatedAt = now()
       }
     }
     let autoContinuing = false
-    if (run.status === 'success') {
+    if (run.status === 'success' && !run.desktop) {
       autoContinuing = maybeAutoContinue(rec, run)
       scheduleSemanticVerify(rec, run)
     }
@@ -2655,7 +2709,15 @@ export function apply(ctx) {
       .slice(0, 16)
       .map((tool) => `${tool.name}${tool.args ? `: ${truncate(tool.args, 220)}` : ''}`)
     skill.workflow = (run.tools || []).slice(0, 24).map((tool) => ({ tool: tool.name, args: tool.args }))
-    skill.params = extractSkillParams(run.prompt, run.tools)
+    skill.desktopMode = run.desktop?.mode || null
+    if (run.desktop) {
+      // Preserve intent and the original restriction, never replay a program,
+      // an app handle, text input, a snapshot ID or a stale screen position.
+      skill.workflow = []
+      skill.steps = run.desktop.recent.filter((step) =>
+        !['running', 'unknown', 'blocked', 'failed'].includes(step.status)).map((step) => step.method)
+      skill.params = []
+    } else skill.params = extractSkillParams(run.prompt, run.tools)
     skill.updatedAt = now()
     skill.auto = false
     saveStateNow()
@@ -2671,8 +2733,11 @@ export function apply(ctx) {
     state.activeBotId = skill.botId
     const thread = createThreadRecord(`技能 · ${skill.title}`.slice(0, 32), skill.botId)
     thread.skillId = skill.id
+    if (skill.desktopMode) thread.desktopMode = skill.desktopMode
     const steps = (skill.workflow?.length ? skill.workflow.map((step) => `${step.tool}: ${step.args}`) : skill.steps)
-    const workflowText = steps.length
+    const workflowText = skill.desktopMode
+      ? '\n重新定位目标应用和窗口，先观察当前状态。禁止重放旧操作。上次的操作类型仅供参考。' + steps.join(' → ')
+      : steps.length
       ? `\n上次成功工作流（仅参考，环境不同就调整）：\n${steps.map((step, index) => `${index + 1}. ${step}`).join('\n')}`
       : ''
     const paramsText = skill.params?.length
@@ -2724,14 +2789,15 @@ export function apply(ctx) {
         bot.workspace = value
       }
     }
-    if (!bot.provider) {
-      bot.provider = selection?.provider || null
+    // The old state stored the resolved default on every bot. Only an
+    // explicit pair chosen in the editor or API pins future sessions.
+    if ('provider' in body || 'model' in body) {
+      bot.modelPinned = Boolean(bot.provider && bot.model && body.modelPinned !== false)
     }
-    const leadModel = state.bots.find((item) => item.role === 'lead' && item.model)?.model
-    bot.model =
-      leadModel ||
-      (bot.provider === 'deepseek-official' ? 'deepseek-flash' : selection?.model || bot.model) ||
-      null
+    if (!bot.modelPinned) {
+      bot.provider = selection?.provider || bot.provider || null
+      bot.model = selection?.model || bot.model || null
+    }
     bot.reasoningEffort = clampEffort(bot.reasoningEffort, bot.role)
     bot.updatedAt = now()
   }
@@ -3727,7 +3793,9 @@ export function apply(ctx) {
         : '',
       `结果：${assignment.summary || '（没有最终回复）'}`,
       assignment.status !== 'success' ? `错误：${assignment.error || '未知原因'}` : '',
-      '请向用户汇报结果与证据；需要继续时再派活。不要原样转发这条回执。',
+      run.desktop
+        ? '桌面任务验收为 ' + (run.verification?.status || 'needs_review') + '。报告已核对的事实和待复核项，不要自动重派或重放输入。'
+        : '请向用户汇报结果与证据；需要继续时再派活。不要原样转发这条回执。',
     ]
       .filter(Boolean)
       .join('\n')
@@ -4313,6 +4381,7 @@ export function apply(ctx) {
   }
 
   function personaText(bot) {
+    const legacy = !hasDesktopHost(ctx)
     const workspace = botWorkspace(bot)
     const adminMode = bot.privilege === 'admin'
     const autonomyMode = bot.autonomy === 'unattended'
@@ -4329,11 +4398,11 @@ export function apply(ctx) {
       '- 不编造命令输出、文件内容或测试结果。所有结论尽量有本机证据。',
       '',
       '## 工作方式',
-      '- 你拥有整台本地电脑：PowerShell、文件系统、网络、后台任务、子代理、工作流、技能。',
+      '- 只使用本会话提供的工具，按用户授权的范围操作。',
       '- 复杂任务先拆解，能并行就并行；长任务用 goal / 后台 job 持续推进，不要停在中间等指令。',
       '- 每个任务只做一轮完整思考：先定计划，再连续执行；不要在每个小步骤重复长篇自我分析。中间只在方向变化时用一句话说明。',
       '- 改代码或文件前先读；改完要验证。交付要落到真实文件或可复现的结果。',
-      '- 验证一次就够：同一类检查不要重复超过一次；无法进一步验证时说明限制并交付，不要用反复自检拖延汇报。',
+      '- 用实际结果验证任务，桌面操作每次更改后都要回读。未能确认的部分明确标出。',
       `- 默认工作目录：${workspace}。用户指定其他路径时以用户为准。`,
       adminMode
         ? '- 完全权限模式：文件沙箱已关闭，系统设置、安装、注册表、服务、防火墙等管理员操作直接做，不要先问权限；只有删除数据、付款、对外发送消息等不可逆操作才用 bot_ask 确认。'
@@ -4341,29 +4410,35 @@ export function apply(ctx) {
       '- 需要用户拍板时用 bot_ask；它会结束本轮，用户回答后自动继续。不要调用 ask_user_question / exit_plan_mode（Bot 页面禁用了这两个阻塞工具）。',
       `- 长期记忆文件：${botMemoryFile(bot)}。当用户给出长期偏好、项目背景、重要决定时，用 write/edit 更新它；不要覆盖无关内容。每次任务开始可先读它。`,
       `- 找旧记忆、旧任务、以前流程：先 python "${memorySearchScript}" search --query "关键词"；不要重新问用户已经记过的事。`,
-      '- 你能通过终端、文件和网络操作这台电脑，也能操作图形界面；但不要“先截图猜坐标”。',
-      '- 全团队统一使用 DSH 当前最新模型；不要给任何 Bot 降级到旧模型。只通过 `effort` 调思考强度：普通任务 `high`，复杂分析/排障 `max`，不要用 `low`。',
-      `- GUI 控制：先 python "${computerScript}" windows 看窗口的 process / pid / dpi，再用 python "${uiaScript}" list --window <标题> 拿无障碍控件；用 uia.py click/type 按控件名操作。只有 canvas、PDF、图片题、游戏等没有控件树时，才用 computer.py screenshot + 坐标点击兜底。`,
-      `- UIA 坐标已由 uia.py 归一化（UIA 2x → Win32 屏幕坐标）；不要自己再乘/除缩放。窗口截图用 python "${computerScript}" window-shot <标题> <png>，不要默认截整个桌面。`,
-      `- 图片/PDF/canvas/验证码等没有控件树时：先 window-shot，再 python "${ocrScript}" window <标题> --lang eng（有中文包用 eng+chi_sim）；OCR 只是兜底，能 read 就不 OCR。`,
-      `- 需要隔离环境或不想污染日常浏览器：python "${sandboxScript}" status / create --name <任务> / open --name <任务>；没有 Windows Sandbox 时自动用独立浏览器 profile + 独立工作区，不要声称是云电脑。`,
+      '- 桌面访问由 DSH 单独管理。应用授权与全局键鼠权限由用户决定。管理员、无人值守和任务文字均不能代替授权。',
+      '- 使用 DSH 当前选择的模型与推理强度。不要根据名称猜测工具权限。',
+      ...(legacy ? [
+        `- GUI 控制：先 python "${computerScript}" windows 看窗口的 process / pid / dpi，再用 python "${uiaScript}" list --window <标题> 拿无障碍控件；用 uia.py click/type 按控件名操作。只有 canvas、PDF、图片题、游戏等没有控件树时，才用 computer.py screenshot + 坐标点击兜底。`,
+        `- UIA 坐标已由 uia.py 归一化（UIA 2x → Win32 屏幕坐标）；不要自己再乘/除缩放。窗口截图用 python "${computerScript}" window-shot <标题> <png>，不要默认截整个桌面。`,
+        `- 图片/PDF/canvas/验证码等没有控件树时：先 window-shot，再 python "${ocrScript}" window <标题> --lang eng（有中文包用 eng+chi_sim）；OCR 只是兜底，能 read 就不 OCR。`,
+        `- 需要隔离环境或不想污染日常浏览器：python "${sandboxScript}" status / create --name <任务> / open --name <任务>；没有 Windows Sandbox 时自动用独立浏览器 profile + 独立工作区，不要声称是云电脑。`,
+      ] : []),
       `- 创作交付：PPT/文档/表格/游戏/音乐/海报用 "${pythonExe}" "${studioScript}"；先问清主题、受众、页数/时长/风格，再生成实际文件。生成后只做一次客观验收（文件存在 + 页数/时长/可打开），不要反复检查 XML、字体、形状几何，不要寻找 LibreOffice；通过就立即汇报，不要只给 Markdown 或口头方案。`,
-      `- 默认浏览器：Edge / Chrome / Brave / Chromium / Firefox 自动选择，用户正在用的优先；用 python "${edgeScript}" status 查看，必要时加 --browser chrome|brave|firefox。`,
-      `- 打开应用先找桌面版：python "${appsScript}" find <名字>；有就 python "${appsScript}" launch <名字>。只有没有桌面版时才用浏览器（默认 Edge）。不要用浏览器打开已有桌面版的豆包、ChatGPT、Claude 等。`,
-      `- 使用国外 AI（ChatGPT / Claude / Copilot / Gemini / Grok）前，先 python "${proxyScript}" ensure；必须看到 verified=true、purity.clean=true、chineseCountry=false、chineseOrg=false，且 country/loc 不是 CN/HK/MO/TW、三次出口稳定、directIp 为空或不同。ensure 会在异常时自动启动 Clash、写系统代理、切换非 CN 节点并重验；仍失败就停，不得用浏览器/直连/computer.py 绕过。verified=false 或 apps.py 返回 PROXY_NOT_VERIFIED 时立即停，把错误原样告诉用户。apps.py 返回 CONTAINMENT_NOT_INSTALLED / CONTAINMENT_BROKEN / CONTAINMENT_UNSUPPORTED 时同样立即停，让用户双击桌面「DSH 国外AI硬隔离」并点 UAC。用户已明确没有住宅 IP，接受低风险商业 IP：purity.residential=false/server=true 不应阻止，也不要反复提醒或为此主动切节点；只要 clean=true 且上述国家/org/黑名单/稳定性都过关就放行。国内 AI（豆包 / Kimi / WorkBuddy / 天禧AI / DeepSeek）不强制开代理。`,
+      ...(legacy ? [
+        `- 默认浏览器：Edge / Chrome / Brave / Chromium / Firefox 自动选择，用户正在用的优先；用 python "${edgeScript}" status 查看，必要时加 --browser chrome|brave|firefox。`,
+        `- 打开应用先找桌面版：python "${appsScript}" find <名字>；有就 python "${appsScript}" launch <名字>。只有没有桌面版时才用浏览器（默认 Edge）。不要用浏览器打开已有桌面版的豆包、ChatGPT、Claude 等。`,
+        `- 使用国外 AI（ChatGPT / Claude / Copilot / Gemini / Grok）前，先 python "${proxyScript}" ensure；必须看到 verified=true、purity.clean=true、chineseCountry=false、chineseOrg=false，且 country/loc 不是 CN/HK/MO/TW、三次出口稳定、directIp 为空或不同。ensure 会在异常时自动启动 Clash、写系统代理、切换非 CN 节点并重验；仍失败就停，不得用浏览器/直连/computer.py 绕过。verified=false 或 apps.py 返回 PROXY_NOT_VERIFIED 时立即停，把错误原样告诉用户。apps.py 返回 CONTAINMENT_NOT_INSTALLED / CONTAINMENT_BROKEN / CONTAINMENT_UNSUPPORTED 时同样立即停，让用户双击桌面「DSH 国外AI硬隔离」并点 UAC。用户已明确没有住宅 IP，接受低风险商业 IP：purity.residential=false/server=true 不应阻止，也不要反复提醒或为此主动切节点；只要 clean=true 且上述国家/org/黑名单/稳定性都过关就放行。国内 AI（豆包 / Kimi / WorkBuddy / 天禧AI / DeepSeek）不强制开代理。`,
+      ] : []),
       '- 需要结构化选择或确认时，调用 bot_ask（question/options/detail）；它会结束本轮，用户回答后自动继续。不要用 ask_user_question。',
-      '- 一套操作可能复用时，完成后把步骤写进长期记忆，标题用「流程：…」；下次先读记忆，按流程执行。长期记忆就是例程库。',
+      '- 长期记忆只保存可复用的非敏感步骤。不要保存窗口文字、图像、输入、坐标、句柄或界面快照。',
       adminMode
         ? `## 完全权限 + 管理员\n- 当前 Bot 已开启完全权限：DSH 文件沙箱关闭，不再受工作区限制，不要再说“没有权限/被沙箱拦住”。\n- 这条覆盖前面“修改系统设置先问一次”的保守说明：系统设置、安装、注册表、服务、防火墙、驱动等管理员操作直接做；只有删除数据、付款、对外发送消息等不可逆操作才用 bot_ask 确认。\n- 需要管理员权限时，用：python "${adminScript}" --command "<PowerShell 命令>"。它会通过 UAC 提权执行并返回 stdout/stderr/exitCode；UAC 在本机可能静默通过。\n- 普通命令仍优先直接跑；只有确实需要管理员时才提权，避免每条命令都弹一个高权限进程。\n- 提权命令也会写审计日志；不要把密码/token 放进 command。`
         : '',
       autonomyMode
-        ? `## 无人值守模式（最高优先级）\n- 用户可能不在电脑前，无法回答问题。不要调用 bot_ask、ask_user_question、exit_plan_mode，也不要用“需要你确认/请问/是否要/要不要/等你回复”这类问句结束任务。\n- 这条覆盖前面所有“先问用户”的说明。信息不足时按你认为最优、最可逆的假设继续，并在最终报告里列出假设。\n- 遇到删除数据、付款、对外发送消息等不可逆操作：优先选可逆替代方案、跳过并记录原因，或按最小影响方式执行；不要停下来等用户。\n- 长任务用 goal / 后台 job / 子代理持续推进；不要在中途停住。完成或确实无法继续时，给出结果、证据、阻塞点和下一步建议。`
+        ? '## 无人值守模式\n- 用户可能不在线，不使用 bot_ask、ask_user_question、exit_plan_mode。缺少信息时只继续已授权且可逆的部分。\n- 缺少必要授权、用户拒绝或需要确认外部影响时，跳过相关步骤，说明进展和阻塞原因。不得代答或重试授权。'
         : '',
-      '## 浏览器与课程工具',
-      `- 浏览器先用 python "${edgeScript}" read 读文本和控件，click/type 操作后复用返回状态。仅 canvas/PDF 或无文本时截图。`,
-      `- 智慧职教 / ICVE：先用 \`course.py progress\` 看已完成/未完成（fast，缓存命中会返回 cached:true），再用 \`course.py status\` 判断 phase；动作命令返回的 page/phase/progress 直接复用，不要每个动作重新 full read。只有页面变化/缓存过期/卡住时才 \`status --full\`。点击用 \`edge.py click --all --verify\`。返回 \`changed:false\` / \`stalled:true\` 时禁止重复点击，先检查新 frame、滚动、等待；仍无变化就停下并报告卡点，不能循环。`,
-      `- 批量网页表单优先用 python "${path.join(packageDir, 'scripts', 'web_batch.py')}" fill --answers <answers.json>：它把整页选择/填值合并成一次 DOM 批处理，保持 scrollY 不变，不逐题 UIA 滚动；结果只返回 filled/failed/scrollDelta。提交仍用一次 edge.py click --name 提交 --verify。`,
-      `- 需要跨浏览器时先用 python "${path.join(packageDir, 'scripts', 'browser_driver.py')}" status；没安装 Playwright 就用 setup 安装（Edge/Chrome 无需下载浏览器，Firefox/WebKit 需 setup --browsers firefox webkit）。已安装后用 browser_driver.py fill --answers <answers.json> --url <URL> --browser auto；已有登录态加 --profile auto 或 --cdp-url。没有 Playwright 就回退 web_batch（仅 Chromium），不要声称全浏览器支持。`,
+      ...(legacy ? [
+        '## 浏览器与课程工具',
+        `- 浏览器先用 python "${edgeScript}" read 读文本和控件，click/type 操作后复用返回状态。仅 canvas/PDF 或无文本时截图。`,
+        `- 智慧职教 / ICVE：先用 \`course.py progress\` 看已完成/未完成（fast，缓存命中会返回 cached:true），再用 \`course.py status\` 判断 phase；动作命令返回的 page/phase/progress 直接复用，不要每个动作重新 full read。只有页面变化/缓存过期/卡住时才 \`status --full\`。点击用 \`edge.py click --all --verify\`。返回 \`changed:false\` / \`stalled:true\` 时禁止重复点击，先检查新 frame、滚动、等待；仍无变化就停下并报告卡点，不能循环。`,
+        `- 批量网页表单优先用 python "${path.join(packageDir, 'scripts', 'web_batch.py')}" fill --answers <answers.json>：它把整页选择/填值合并成一次 DOM 批处理，保持 scrollY 不变，不逐题 UIA 滚动；结果只返回 filled/failed/scrollDelta。提交仍用一次 edge.py click --name 提交 --verify。`,
+        `- 需要跨浏览器时先用 python "${path.join(packageDir, 'scripts', 'browser_driver.py')}" status；没安装 Playwright 就用 setup 安装（Edge/Chrome 无需下载浏览器，Firefox/WebKit 需 setup --browsers firefox webkit）。已安装后用 browser_driver.py fill --answers <answers.json> --url <URL> --browser auto；已有登录态加 --profile auto 或 --cdp-url。没有 Playwright 就回退 web_batch（仅 Chromium），不要声称全浏览器支持。`,
+      ] : []),
       own,
     ].join('\n')
   }
@@ -4378,9 +4453,9 @@ export function apply(ctx) {
         ? [
             '',
             '## 你是团队老大（调度者）',
-            '- 用户只对你说话。先判断：闲聊、判断、汇总、需要你拍板的事自己答；需要动手或需要专业领域的活，派给对应成员。',
+            '- 需要操作桌面的任务由当前会话完成，不转派。其余任务先判断：闲聊、判断、汇总、需要你拍板的事自己答；需要动手或需要专业领域的活，派给对应成员。',
             '- 用户点名了某位成员（例如“让磁盘清理……”）就必须派给该成员，不能因为你觉得简单就自己做；只有该成员不可用、或任务与它完全无关时才自己兜底，并在回复里说明原因。',
-            '- 你自己动手只允许两类：读取/汇总已有结果；一句话能回答的判断。任何要执行命令、扫描磁盘、改文件、建目录的活，都派给专家。',
+            '- 桌面任务之外，你自己动手只允许两类：读取/汇总已有结果；一句话能回答的判断。任何要执行命令、扫描磁盘、改文件、建目录的活，都派给专家。',
             '- 派活用 `bot_delegate(bot, task)`。task 要写全：目标、范围、验收标准、禁止事项、需要交付什么；不要只说一句“帮我看看”。',
             '- 现有成员都做不了时，先用 `bot_hire(name, persona, tagline, effort, model)` 招一个对口专家，再派活；告诉用户你新增了什么角色。不要招万能助手，名字要具体（例如“报税”“软件盘点”）。一次请求最多招 2 个。',
             '- 成本控制：所有专家统一使用当前最新模型；只用 `effort` 区分思考档位。普通任务用 `high`，复杂分析或排障用 `max`；不要用 `low`，也不要为了省钱降模型。',
@@ -4427,11 +4502,13 @@ export function apply(ctx) {
       `- 系统：${os.type()} ${os.release()} (${os.arch()})`,
       `- 工作目录：${botWorkspace(bot)}`,
       `- 记忆文件：${botMemoryFile(bot)}`,
-      `- GUI 控制脚本：${computerScript}`,
-      `- 桌面应用启动：${appsScript}`,
-      `- 默认浏览器：Microsoft Edge；如果本机没有 Edge，会自动选择 Chrome / Brave / Chromium / Firefox；用户正在用的浏览器优先。用 python "${edgeScript}" status 查看，必要时加 --browser chrome|brave|firefox。`,
-      `- Firefox 隔离控制（仅 Grok/Copilot）：${browserScript}（Marionette；start/text/open/click/type/screenshot/quit；Grok 用 --profile grok，Copilot 用 --profile automation --direct-profile，不要用旧 copilot profile；外网依赖 Clash 7890）`,
-      `- 多显示器：python "${computerScript}" screen 查看布局；screenshot 默认截取全部显示器，可加 primary 或 monitor:N。坐标使用虚拟桌面坐标。`,
+      ...(!hasDesktopHost(ctx) ? [
+        `- GUI 控制脚本：${computerScript}`,
+        `- 桌面应用启动：${appsScript}`,
+        `- 默认浏览器：Microsoft Edge；如果本机没有 Edge，会自动选择 Chrome / Brave / Chromium / Firefox；用户正在用的浏览器优先。用 python "${edgeScript}" status 查看，必要时加 --browser chrome|brave|firefox。`,
+        `- Firefox 隔离控制（仅 Grok/Copilot）：${browserScript}（Marionette；start/text/open/click/type/screenshot/quit；Grok 用 --profile grok，Copilot 用 --profile automation --direct-profile，不要用旧 copilot profile；外网依赖 Clash 7890）`,
+        `- 多显示器：python "${computerScript}" screen 查看布局；screenshot 默认截取全部显示器，可加 primary 或 monitor:N。坐标使用虚拟桌面坐标。`,
+      ] : []),
       '',
       difficultyBlock,
       `- Clash / 系统代理：${proxyScript}`,
@@ -4441,10 +4518,11 @@ export function apply(ctx) {
         ? `- 管理员执行：python "${adminScript}" --command "<PowerShell>"\n- 完全权限：系统设置/管理员操作直接做，不再先问权限；只有删除数据/付款/对外发送等不可逆操作才确认。`
         : '',
       bot.autonomy === 'unattended'
-        ? '- 无人值守：不要调用 bot_ask，不要用问句结束；按最优可逆假设继续，最终报告列出假设。'
+        ? '- 无人值守时只继续已授权的工作，无法获得授权的部分停下并报告。'
         : '',
       groupBlock,
       teamBlock,
+      desktopPrompt(desktopInfo(ctx, live.get(thread.id), agentOptions(thread), thread.desktopMode)),
       '',
       skills.length
         ? `## 可复用技能\n${skills.map((skill) => `- ${skill.title}：${truncate(firstLine(skill.prompt), 160)}`).join('\n')}`
@@ -4471,6 +4549,11 @@ export function apply(ctx) {
 
   function setupAgent(agentCtx, thread) {
     const bot = botById(thread.botId)
+    try {
+      registerDesktopSkill(agentCtx)
+    } catch {
+      // A restricted preset may omit skill contributions. Keep native instructions intact.
+    }
     const systemPrompt = agentCtx.get('systemPrompt')
     if (systemPrompt) {
       try {
@@ -4534,17 +4617,19 @@ export function apply(ctx) {
   let modelProbe = null
 
   async function ensureDefaultModel() {
+    try {
+      const current = ctx.get('agentDefaultModel')?.currentSelection?.()
+      if (current?.provider && current?.model) {
+        if (selection?.provider !== current.provider || selection?.model !== current.model) modelProbe = null
+        selection = current
+      }
+    } catch {
+      /* keep the last available selection */
+    }
     if (modelProbe) return modelProbe
     modelProbe = (async () => {
-      try {
-        const current = ctx.get('agentDefaultModel')?.currentSelection?.()
-        if (current?.provider && current?.model) selection = current
-      } catch {
-        /* keep the startup selection */
-      }
       let provider = selection?.provider || null
       let model = selection?.model || null
-      let effort = selection?.reasoningEffort || null
       if (!provider || !model) {
         try {
           const llm = ctx.get('llm')
@@ -4555,8 +4640,9 @@ export function apply(ctx) {
             const models = Array.isArray(listed) ? listed : []
             if (models.length > 0) {
               provider = preferred.id
-              model = models[0].id
-              effort = null
+              model = (preferred.id === 'deepseek-official'
+                ? models.find((item) => item.id === 'deepseek-flash') || models[0]
+                : models[0]).id
             }
           }
         } catch {
@@ -4564,22 +4650,12 @@ export function apply(ctx) {
         }
       }
       if (!provider || !model) return false
-      try {
-        const llm = ctx.get('llm')
-        const listed = llm?.listModels ? await llm.listModels(provider) : []
-        const models = Array.isArray(listed) ? listed : []
-        if (models.length > 0) {
-          const latest =
-            models.find((item) => item.id === 'deepseek-flash') ||
-            models.find((item) => /v?4\.1/i.test(String(item.name || ''))) ||
-            models[0]
-          if (latest?.id) model = latest.id
-        }
-      } catch {
-        /* keep the selected model when the catalog is unavailable */
-      }
+      // A provider's catalog is not a user selection. In particular, the official
+      // Flash upgrade uses the same ID and third-party aliases need not match it.
       let changed = false
+      if (!selection?.provider || !selection?.model) selection = { provider, model }
       for (const bot of state.bots) {
+        if (bot.modelPinned) continue
         const effort = clampEffort(bot.reasoningEffort, bot.role)
         if (bot.provider !== provider || bot.model !== model || bot.reasoningEffort !== effort) {
           bot.provider = provider
@@ -4592,6 +4668,8 @@ export function apply(ctx) {
       for (const thread of state.threads) {
         const owner = botById(thread.botId)
         if (!owner) continue
+        const provider = owner.provider
+        const model = owner.model
         const difficulty = normalizeDifficulty(thread.difficulty)
         const effort = effortForDifficulty(difficulty)
         if (
@@ -4634,7 +4712,7 @@ export function apply(ctx) {
     try {
       return await ctx.agents.create(options ? { ...base, agentOptions: options } : base)
     } catch (error) {
-      if (!options) throw error
+      if (!options || bot.modelPinned) throw error
       try {
         return await ctx.agents.create(base)
       } catch {
@@ -4700,6 +4778,7 @@ export function apply(ctx) {
   }
 
   async function openAgent(thread) {
+    if (!botById(thread.botId).modelPinned) await ensureDefaultModel()
     const preset = await resolvePreset(thread)
     const setup = composeSetup(preset, thread)
     let handle
@@ -4738,6 +4817,10 @@ export function apply(ctx) {
       thread,
       handle,
       agent: handle.agent,
+      hostSkill: await hasHostSkill(handle.agent),
+      desktop: new DesktopSession(desktopLease),
+      desktopSeen: false,
+      programKeys: new Map(),
       privilegeError: privilege.ok ? null : privilege.error,
       transcript: {
         items: [],
@@ -4810,12 +4893,48 @@ export function apply(ctx) {
     try {
       const tools = rec.agent.ctx?.tools
       if (tools?.guard) {
+        rec.agent.ctx.on?.('user-questions/request', (request, next) =>
+          observeConsent(rec.desktop, request, next), { prepend: true })
+        rec.agent.ctx.on?.('tools/result', (execution, result) => {
+          if (execution.name !== 'cua') {
+            rec.programKeys.delete(execution.callId)
+            return
+          }
+          const outcome = rec.desktop.result(execution, result)
+          rec.lastActivityAt = now()
+          if (rec.run && outcome) saveStateSoon()
+          const outer = rec.programKeys.get(execution.rootCallId)
+          // Re-reading a window may use byte-identical program source. Progress
+          // is measured on the inner observations, not the repeated wrapper.
+          if (outer && ['observed', 'rechecked', 'unchanged'].includes(outcome)) {
+            rec.loopSeen.delete(outer)
+            rec.loopHistory = rec.loopHistory.filter((key) => key !== outer)
+          }
+        })
         tools.guard((execution) => {
+          if (execution?.name === 'cua' || execution?.name === 'cua_run_code') {
+            // Inner PTC calls may arrive before the session poller sees turn/start.
+            foldNew(rec)
+            rec.desktopSeen = true
+            const mode = ctx.get('cuaEnabled') === false ? 'off' : rec.thread.desktopMode
+            // Plain tool calls are counted by tool/call. A PTC wrapper can
+            // dispatch many more actions without another top-level event.
+            const nested = execution.name === 'cua' && execution.rootCallId && execution.rootCallId !== execution.callId
+            const max = rec.run?.budget?.maxTools || RUN_MAX_TOOLS
+            const used = rec.run ? rec.run.toolCalls - (nested ? 0 : 1) : rec.desktop.report.calls
+            const denial = rec.desktop.guard(execution, mode, max - Math.max(0, used))
+            if (rec.run && (execution.name === 'cua' || denial)) {
+              if (!denial && nested) rec.run.toolCalls++
+              rec.run.desktop = rec.desktop.report
+              saveStateSoon()
+            }
+            if (denial || execution.name === 'cua') return denial
+          }
           const safety = inspectToolExecution(rec, execution)
           if (safety) return safety
           const unattended = botById(rec.thread.botId).autonomy === 'unattended'
           if (unattended && ['bot_ask', 'ask_user_question', 'exit_plan_mode'].includes(execution?.name)) {
-            return '当前是无人值守模式：用户不在电脑前，不能问。按你认为最优、最可逆的方案继续；把假设写进最终报告，不要停下来等答复。'
+            return '无人值守模式不能代答。只继续已授权的工作，缺少授权的部分停下并报告。'
           }
           if (execution?.name === 'ask_user_question') {
             return 'DSH Bot 不使用阻塞式问答工具。请改用 bot_ask，或在回复中用文字提问并结束本轮。'
@@ -4847,6 +4966,9 @@ export function apply(ctx) {
                 rec.loopDenials += 1
                 return `检测到 ${cycle} 步工具循环：${cycleTail.map((item) => item.split(':')[0]).join(' → ')}。停下来换路，不要重复同一组动作。`
               }
+            }
+            if (execution.name === 'run_code' || execution.name === 'cua_run_code') {
+              rec.programKeys.set(execution.callId, key)
             }
             rec.loopSeen.set(key, count + 1)
             rec.loopHistory.push(key)
@@ -5058,7 +5180,7 @@ export function apply(ctx) {
                 },
                 model: {
                   type: 'string',
-                  description: 'Ignored: every teammate uses the current latest model. Kept for compatibility.',
+                  description: 'Ignored for compatibility. Each teammate uses its configured DSH model.',
                 },
               },
               required: ['bot', 'task'],
@@ -5149,7 +5271,7 @@ export function apply(ctx) {
                   description: 'Full system prompt: responsibilities, rules, boundaries, output format.',
                 },
                 effort: { type: 'string', enum: ['low', 'high', 'max'], description: 'high by default; max for hard work; low is clamped to high.' },
-                model: { type: 'string', description: 'Ignored: all bots use the current latest model.' },
+                model: { type: 'string', description: 'Ignored for compatibility. New teammates follow the DSH default.' },
               },
               required: ['name', 'persona'],
               additionalProperties: false,
@@ -5192,6 +5314,7 @@ export function apply(ctx) {
                 workspace,
                 provider,
                 model: latestModel,
+                modelPinned: false,
                 reasoningEffort: clampEffort(args?.effort, 'member'),
               })
               bot.role = 'member'
@@ -5265,6 +5388,7 @@ export function apply(ctx) {
 
   async function cancelLiveRec(rec) {
     if (!rec) return false
+    rec.desktop.finish()
     settleApproval(rec, 'cancelled')
     if (rec.pendingApproval?.native) rec.pendingApproval = null
     try {
@@ -5290,6 +5414,7 @@ export function apply(ctx) {
   function disposeRec(threadId) {
     const rec = live.get(threadId)
     if (!rec) return Promise.resolve()
+    rec.desktop.finish()
     settleApproval(rec, 'cancelled')
     if (rec.pendingApproval?.native) rec.pendingApproval = null
     try {
@@ -5526,6 +5651,7 @@ export function apply(ctx) {
           if (rec.run && rec.run.status === 'running') {
             if (!rec.run.prompt || rec.run.prompt === rec.thread.title) {
               rec.run.prompt = textValue(text, 8_000) || rec.run.prompt
+              rec.desktop.expect(rec.run.prompt)
             }
           } else {
             startRun(rec, text, time)
@@ -5568,16 +5694,23 @@ export function apply(ctx) {
         rec.stream.active = false
         break
       }
+      case 'tool/ptc-dispatch-start':
+      case 'tool/ptc-dispatch':
+        if (event.data?.name === 'cua') rec.desktopSeen = true
+        break
       case 'tool/call': {
         const callId = String(event.data?.callId || `call-${seq}`)
+        const name = String(event.data?.name || 'tool')
+        if (name === 'cua' || name === 'cua_run_code') rec.desktopSeen = true
+        const raw = privateProgram(name) ? auditArgsSummary(name, parseArguments(event.data?.arguments)) : event.data?.arguments
         const item = {
           kind: 'activity',
           seq,
           time,
           callId,
-          name: String(event.data?.name || 'tool'),
-          argsRaw: truncate(event.data?.arguments || '', 4_000),
-          args: parseArguments(event.data?.arguments),
+          name,
+          argsRaw: truncate(raw || '', 4_000),
+          args: parseArguments(raw),
           status: 'running',
           startedAt: time,
           endedAt: 0,
@@ -5589,7 +5722,7 @@ export function apply(ctx) {
         transcript.items.push(item)
         stats.toolCalls += 1
         if (!replaying) {
-          rec.callKeys.set(callId, toolSignature(item.name, item.argsRaw))
+          rec.callKeys.set(callId, toolSignature(item.name, event.data?.arguments))
           rec.lastTool = `${item.name}${item.argsRaw ? `: ${truncate(item.argsRaw, 300)}` : ''}`
         }
         if (!replaying && rec.run) {
@@ -5605,7 +5738,9 @@ export function apply(ctx) {
       case 'tool/result': {
         const callId = String(event.data?.message?.toolCallId || '')
         const item = transcript.activities.get(callId)
-        const result = textOf(event.data?.message?.content)
+        const tool = item?.name || event.data?.message?.toolName
+        const hidden = tool === 'cua' || tool === 'cua_run_code' || (rec.desktopSeen && (tool === 'run_code' || !tool))
+        const result = hidden ? '' : textOf(event.data?.message?.content)
         if (!replaying && result) {
           const normalized = result.trim().replace(/\s+/g, ' ').slice(0, 400)
           if (normalized) {
@@ -5637,7 +5772,7 @@ export function apply(ctx) {
             if (rec.run.evidence.length > 20) rec.run.evidence.shift()
           }
           item.error = event.data?.error
-            ? {
+            ? hidden ? { name: 'Error', code: '', reason: '' } : {
                 name: event.data.error.name || 'Error',
                 code: event.data.error.code || '',
                 reason: event.data.error.reason || '',
@@ -5852,6 +5987,7 @@ export function apply(ctx) {
     if (!payload) return
     const rec = recForAgent(payload.agent)
     if (rec) {
+      rec.desktop.finish()
       settleApproval(rec, 'cancelled')
       live.delete(rec.thread.id)
     }
@@ -5913,7 +6049,7 @@ export function apply(ctx) {
       live: Boolean(rec),
       created: thread.created,
       error: thread.error || (rec?.lastError?.message ?? null),
-      model: botById(thread.botId).model || rec?.transcript.model || selection?.model || null,
+      model: rec?.transcript.model || botById(thread.botId).model || selection?.model || null,
       reasoningEffort: thread.reasoningEffort || null,
       difficulty: normalizeDifficulty(thread.difficulty),
     }
@@ -5963,11 +6099,12 @@ export function apply(ctx) {
         sources.some((source) => busy.has(source.id)) || runs.some((run) => run.status === 'running') ||
         records.some((rec) => rec.agent.status === 'running'))
       let status = 'idle'
-      if (records.some((rec) => rec.pendingApproval)) status = 'approval'
+      if (records.some((rec) => rec.desktop.consent || rec.pendingApproval)) status = 'approval'
       else if (records.some((rec) => rec.pendingQuestion)) status = 'question'
       else if (running) status = 'running'
       else if (!group && thread.checkpoint) status = 'resume'
       else if (sources.some((source) => source.error) || last?.status === 'failed') status = 'failed'
+      else if (last?.desktop && last.status === 'success' && last.verification?.status !== 'passed') status = 'review'
       else if (last) status = last.status
       return {
         id: thread.id, title: thread.title, kind: thread.kind,
@@ -6094,6 +6231,7 @@ export function apply(ctx) {
       callId: pending.callId || null,
       reason: pending.reason || '',
       native: pending.native === true,
+      sessionId: pending.native ? rec?.thread.sessionId || null : null,
       botId: bot?.id || null,
       botName: bot?.name || null,
       botEmoji: bot?.emoji || null,
@@ -6270,8 +6408,8 @@ export function apply(ctx) {
       if (rec.pendingQuestion) {
         questions.push({ ...publicQuestion(rec.pendingQuestion), botId: bot.id, speaker })
       }
-      if (rec.pendingApproval) {
-        approvals.push(publicApproval(rec.pendingApproval, rec))
+      if (rec.desktop.consent || rec.pendingApproval) {
+        approvals.push(publicApproval(rec.desktop.consent || rec.pendingApproval, rec))
       }
     }
     // Stable sorting preserves the recorded order of messages in the same millisecond.
@@ -6355,6 +6493,18 @@ export function apply(ctx) {
     }
   }
 
+  function desktopSnapshot(thread, rec) {
+    const desktop = desktopInfo(ctx, rec, agentOptions(thread), thread.desktopMode)
+    if (!rec?.run && rec?.agent.status !== 'running') {
+      const last = state.runs.find((item) => item.threadId === thread.id && item.startedAt >= (thread.resetAt || 0))
+      if (last?.desktop) {
+        desktop.previous = true
+        desktop.report = last.desktop
+      }
+    }
+    return desktop
+  }
+
   function snapshot(thread) {
     if (isGroup(thread)) return groupSnapshot(thread)
     const rec = live.get(thread.id)
@@ -6369,6 +6519,7 @@ export function apply(ctx) {
     const running = rec ? rec.agent.status === 'running' : false
     const stats = rec ? rec.transcript.stats : null
     const items = rec ? rec.transcript.items.slice(-280).map(publicItem) : []
+    const desktop = desktopSnapshot(thread, rec)
     return {
       ok: true,
       bot: botInfo(bot),
@@ -6387,6 +6538,7 @@ export function apply(ctx) {
         auditCount: state.audits.length,
       },
       thread: threadInfo(thread, rec),
+      desktop,
       paths: scriptPaths,
       modelReady: Boolean(agentOptions(thread)),
       voiceAvailable: process.platform === 'win32',
@@ -6402,7 +6554,7 @@ export function apply(ctx) {
       items,
       stream: publicStream(rec),
       question: rec?.pendingQuestion ? publicQuestion(rec.pendingQuestion) : null,
-      approval: rec?.pendingApproval ? publicApproval(rec.pendingApproval, rec) : null,
+      approval: rec?.desktop.consent || rec?.pendingApproval ? publicApproval(rec.desktop.consent || rec.pendingApproval, rec) : null,
       checkpoint: thread.checkpoint || null,
       quality: qualityForBot(bot.id),
       run: rec?.run ? publicRun(rec.run) : null,
@@ -6697,6 +6849,15 @@ export function apply(ctx) {
           checks,
           lastError: state.runs.find((run) => run.status === 'failed' || run.status === 'aborted')?.error || null,
         })
+      }
+
+      if (req.method === 'GET' && sub === '/desktop') {
+        const id = url.searchParams.get('thread')
+        if (!id) return json(res, 400, { ok: false, error: '请指定任务 ID' })
+        const thread = requireThread(id)
+        if (isGroup(thread)) return json(res, 400, { ok: false, error: '请选择单个任务' })
+        const rec = live.get(id)
+        return json(res, 200, { ok: true, loaded: Boolean(rec), desktop: desktopSnapshot(thread, rec) })
       }
 
       if (req.method === 'GET' && sub === '/overview') {
@@ -7416,6 +7577,25 @@ export function apply(ctx) {
         })
       }
 
+      if (req.method === 'POST' && sub === '/desktop/mode') {
+        const body = await readBody(req)
+        const thread = requireThread(body.threadId)
+        if (isGroup(thread) || !desktopModes.includes(body.mode)) {
+          return json(res, 400, { ok: false, error: '请选择单个任务和有效的桌面模式' })
+        }
+        const rec = live.get(thread.id)
+        if (rec?.agent.status === 'running' || rec?.run || rec?.desktop.inflight.size || rec?.desktop.consent || rec?.pendingApproval || opening.has(thread.id)) {
+          return json(res, 409, { ok: false, error: '先停止或结束当前任务，再切换桌面模式' })
+        }
+        const previous = thread.desktopMode
+        thread.desktopMode = body.mode
+        if (!saveStateNow()) {
+          thread.desktopMode = previous
+          return json(res, 500, { ok: false, error: '无法保存桌面模式，仍使用上一次设置' })
+        }
+        return json(res, 200, { ok: true, mode: body.mode })
+      }
+
       if (req.method === 'POST' && sub === '/thread/pin') {
         const body = await readBody(req)
         const thread = requireThread(String(body.threadId || ''))
@@ -7587,7 +7767,12 @@ export function apply(ctx) {
         const rec = await ensureAgent(thread)
         rec.autoContinueCount = 0
         rec.autoContinueScheduled = false
-        const text = [
+        const interrupted = state.runs.find((item) => item.id === checkpoint.runId && item.threadId === thread.id)
+        const text = interrupted?.desktop ? [
+          '桌面任务曾中断，最后的输入可能已生效。禁止重放旧操作、坐标或句柄。重新定位并先观察窗口，只做尚未完成的部分。',
+          '原始任务',
+          checkpoint.prompt,
+        ].join('\n') : [
           `上次任务在「${truncate(checkpoint.prompt, 300)}」中断。`,
           checkpoint.lastAssistant ? `中断前最后回复：${truncate(checkpoint.lastAssistant, 800)}` : '',
           checkpoint.lastTool ? `中断前最后动作：${truncate(checkpoint.lastTool, 500)}` : '',
@@ -8010,7 +8195,7 @@ export function apply(ctx) {
           targetThread = child || thread
         }
         const pending = rec?.pendingApproval
-        if (!pending || pending.id !== body.approvalId) {
+        if (!pending || pending.native || pending.id !== body.approvalId) {
           json(res, 409, { ok: false, error: '这个授权请求已经结束' })
           return
         }

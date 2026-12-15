@@ -26,6 +26,25 @@ CLI 已经覆盖常用路径：`node scripts/bot_cli.mjs ...`。
 | GET | `/computer?botId=` | CPU / 内存 / 磁盘 / 窗口 / 截图 |
 | GET | `/screenshot` | 当前屏幕 JPEG（只读） |
 
+## 桌面操作
+
+| 方法 | 路径 | 说明 |
+|---|---|---|
+| GET | `/desktop?thread=<id>` | 返回 `loaded` 与 `desktop`。只读已有状态，不打开会话、不调用原生助手、不截图。未加载时无法确认智能体实际可用的工具。 |
+| POST | `/desktop/mode` | 提交 `{"threadId":"…","mode":"inspect"}`。单人任务空闲时可以选择 `auto`、`inspect`、`off`。无效模式或群聊返回 400，任务不存在返回 404，正在操作或等待授权返回 409。 |
+
+单人任务的 `/state` 和 `/bootstrap` 也带有 `desktop`。`route` 可取 `ptc`、`program`、`direct`、`disabled`、`unavailable` 或 `legacy`。`systemInput` 是 `blocked`、`ask` 或 `unknown`，它描述宿主配置，不代表用户已授权。`recommended` 只标识官方 `deepseek-flash` 路由，不判断第三方模型能力。
+
+`report` 含读取、截图、操作、已复查、待复查、失败、拦截及全局输入计数。`recent` 最多含 8 条记录，字段为 `method`、`status`、`at`。`previous` 为真表示上轮记录。`expectation` 为 `none`、`unread`、`missing` 或 `matched`。文字命中仍需结合 `verification` 判断。没有可验证结果时，总览可返回 `review`。原生授权卡携带 `native: true` 和会话 ID，`/approval` 无法代答。
+
+```powershell
+node scripts/bot_cli.mjs overview
+node scripts/bot_cli.mjs desktop --thread <任务ID>
+node scripts/bot_cli.mjs desktop --thread <任务ID> --mode inspect
+```
+
+详见[桌面操作指南](COMPUTER_CONTROL.md)。旧版 `/computer` 与 `/screenshot` 可以读取更大范围的桌面内容，和原生工具的访问权限分开管理。
+
 ## Bot
 
 | 方法 | 路径 | body |
@@ -38,6 +57,8 @@ CLI 已经覆盖常用路径：`node scripts/bot_cli.mjs ...`。
 `POST /model/refresh`：清空模型探测缓存，重新读取 DSH 当前默认模型/可用 provider，返回 `{modelReady, provider, model}`。
 
 `role`: `member` 或 `lead`。`reasoningEffort`: `low` / `high` / `max`（`off` 也可，但 UI 不暴露）。
+
+提交完整的 `provider` 和 `model` 会固定此 Bot 后续会话的模型。两项均设为 `null` 可恢复跟随 DSH 默认值。`modelPinned` 标识当前是否固定。刷新目录不会覆盖固定模型。
 
 ## 线程与消息
 

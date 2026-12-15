@@ -47,6 +47,7 @@ window.__ModuleLoader__.load({
         overviewFailed: '失败',
         overviewAborted: '已中断',
         overviewSuccess: '已完成',
+        overviewReview: '待复核',
         overviewIdle: '空闲',
         overviewDraft: '草稿',
         overviewCurrent: '当前',
@@ -79,9 +80,9 @@ window.__ModuleLoader__.load({
         guideStep3Bullet2: '记忆：长期偏好、固定流程、项目背景。',
         guideStep3Bullet3: '语音在输入框右侧，主题在右上角三个点。',
         guideStep4Title: '它怎么动电脑',
-        guideStep4Body: '优先读页面/控件，不瞎点坐标；卡住会停下来。',
-        guideStep4Bullet1: 'Edge / Chrome / Brave 自动选择，不用手动配。',
-        guideStep4Bullet2: '需要授权或遇到弹窗时，Bot 里会出现确认卡。',
+        guideStep4Body: '在输入框下方打开“桌面操作”，检查当前模型、权限和窗口操作记录。',
+        guideStep4Bullet1: '原生工具先读窗口控件。遇到画布时，只取目标窗口图像。',
+        guideStep4Bullet2: '在 DSH 会话里决定应用授权。每次修改后复查原窗口。',
         guideStep4Bullet3: '考试、监考、交卷页面不会自动作答。',
         guideSkip: '以后再说',
         guidePrev: '上一步',
@@ -122,6 +123,68 @@ window.__ModuleLoader__.load({
         difficultyHardHint: '深入分析，多一步核验',
         localAccess: '本地电脑',
         computer: '电脑',
+        desktop: '桌面操作',
+        desktopApp: '访问应用',
+        desktopInput: '使用全局键鼠',
+        desktopAskHint: '请到 DSH 确认应用名称和权限范围。拒绝或停止后，本轮不会自动重试。',
+        desktopInputHint: '系统键鼠可能影响你正在使用的窗口。请在 DSH 单独决定是否允许。',
+        desktopMode: '本任务的 CUA 模式',
+        desktop_auto: '自动',
+        desktop_inspect: '仅观察',
+        desktop_off: '关闭',
+        desktopHint_auto: '在 DSH 授权范围内操作。每次输入后，重新读取目标窗口。',
+        desktopHint_inspect: '只允许 CUA 读取窗口。选择应用时 DSH 可能将其启动。',
+        desktopHint_off: '禁止此任务调用原生 CUA。不改变文件和终端权限。',
+        desktopBusy: '任务运行时不能切换模式。',
+        desktopBlocked: '全局键鼠已禁用',
+        desktopAsk: '全局键鼠由 DSH 管理',
+        desktopSkill: '官方技能可用',
+        desktopSkillMissing: '未检测到官方技能',
+        desktopModelHint: '请确认当前提供方支持图像和 Computer Use。',
+        desktop_ptc: 'PTC',
+        desktop_direct: '原生工具',
+        desktop_program: '独立程序',
+        desktop_disabled: '未开启',
+        desktop_unavailable: '工具未就绪',
+        desktop_legacy: '旧版宿主',
+        desktopEnable: '请在 DSH 的内置插件中开启“自动电脑操作”，然后新建任务。',
+        desktopCheck: '检查 DSH 的系统支持、原生辅助程序和当前智能体预设。',
+        desktopHistory: '桌面操作记录',
+        desktopPrevious: '上轮桌面操作',
+        desktopPrefix: '界面验收：',
+        desktopExisting: '操作前就有这段文字，请核对结果',
+        desktopError: '有操作失败，请核对当前窗口',
+        desktopClosed: '原窗口已关闭，请核对操作结果',
+        desktopBlockedAction: '有操作被拦截，请核对实际结果',
+        desktopLive: '已复查 {checked}/{total}',
+        desktopSystem: '全局输入 {n} 次',
+        desktopEmpty: '还没有桌面操作。打开此面板不会截图。',
+        desktopCount: '观察',
+        desktopActions: '操作',
+        desktopRechecked: '已复查',
+        desktopImages: '窗口截图 {n} 次',
+        desktopFailures: '失败 {n}',
+        desktopDenials: '拦截 {n}',
+        desktopMatched: '验收文字已命中',
+        desktopMissing: '没有读到验收文字',
+        desktopPending: '还有 {n} 次操作待复查',
+        desktopNotRead: '等待目标窗口回读',
+        desktopNoChange: '回读后界面未变，请核对结果',
+        desktopReadback: '已复查窗口，请核对实际结果',
+        desktopAssert: '添加界面验收',
+        desktopAssertHint: '在草稿中填写预期出现的文字，Bot 会核对目标窗口的控件树。',
+        desktopPrivacy: '此面板只保留操作类型和状态。控件文字与窗口图像可能发给当前模型，请先收起敏感内容。',
+        desktopStatus_running: '进行中',
+        desktopStatus_dispatched: '已派发',
+        desktopStatus_observed: '已读取',
+        desktopStatus_rechecked: '已复查',
+        desktopStatus_unchanged: '无变化',
+        desktopStatus_failed: '失败',
+        desktopStatus_blocked: '拦截',
+        desktopStatus_done: '已完成',
+        desktopStatus_unknown: '未知',
+        templateDesktop: '操作应用窗口',
+        templateDesktopPrompt: '用 DSH 原生 Computer Use 在 <应用> 的 <窗口> 里完成 <操作>。先核对窗口，再操作并复查结果，不对外发送。\n界面验收：',
         activity: '活动',
         memory: '记忆',
         localComputer: 'LOCAL COMPUTER',
@@ -567,9 +630,9 @@ window.__ModuleLoader__.load({
         template: '模板',
         templateTitle: '任务模板',
         templateHomework: '网页作业',
-        templateHomeworkPrompt: '帮我做这个网页作业：<粘贴作业 URL>。先用 python scripts/edge.py open <URL> 打开，一次 read 读取全部题目和控件；逐题作答/填写，提交后用 read 确认。不要截图，只有 canvas/PDF/图片题才回退视觉。',
+        templateHomeworkPrompt: '打开作业页面 <粘贴作业 URL>。先核对页面和题目，逐题给出解题思路和建议答案。在授权范围内填写练习并检查结果。提交前让我确认，遇到考试和监考页面停止。',
         templateRead: '网页速读',
-        templateReadPrompt: '打开 <URL>，用 edge.py read 读取全文；长页面先 scroll down 再 read；输出 5 条要点、关键数据和原文引用。不要截图。',
+        templateReadPrompt: '阅读 <URL> 的正文，优先读取页面文字或窗口控件。输出 5 条要点、关键数据和原文出处。不要截图。',
         templateCleanup: '磁盘清理',
         templateCleanupPrompt: '只盘点 C 盘和 E 盘的空间、缓存、旧备份、回收站和重复文件，输出可清理清单与预计释放空间；不要删除任何文件，等我确认。',
         templateReview: '今日复盘',
@@ -579,9 +642,9 @@ window.__ModuleLoader__.load({
         templateWorkbench: '隔离工作台',
         templateWorkbenchPrompt: '用 python scripts/sandbox.py status 检查本机隔离方式；用 create --name <任务名> [--copy <路径>] 建一个工作台，open --name <任务名> 打开。之后的实验只在工作台里做，结束报告 workspace/profile 路径和改动，不要动日常浏览器资料。',
         templateOcr: '看图 / OCR',
-        templateOcrPrompt: '当前页面或图片没有可读控件树时：先用 python scripts/computer.py window-shot <窗口标题> <png> 截目标窗口，再用 python scripts/ocr.py window <窗口标题> --lang eng（有中文包时 eng+chi_sim）；根据 OCR 文本再决定操作。不要默认全屏截图。',
+        templateOcrPrompt: '从 <应用> 的 <窗口> 提取文字。先读控件，仍有缺失时只读取这个窗口的图像，保留标题、数字和原有顺序，标记看不清的部分。只读，不修改。',
         templateCheckup: '电脑体检',
-        templateCheckupPrompt: '做一次只读电脑体检：python scripts/computer.py screen / windows、查看磁盘剩余、内存/CPU、启动项和异常进程；输出一份带数据的报告，不要删除文件、不要改设置。需要清理时只给建议，等用户确认。',
+        templateCheckupPrompt: '只读检查本机的剩余磁盘空间、内存、CPU 和启动项。汇总指标并给出建议，不截图、不改设置、不删除文件。',
         templatePpt: '做 PPT',
         templatePptPrompt: '为 <主题> 做一份真正可用的 PPT：先确认受众、页数、风格（midnight/warm/mono/aurora/ember），然后用 python scripts/studio.py ppt --out <路径.pptx> --spec <spec.json> 生成；spec 至少包含 title、subtitle、theme、slides（bullets/stats/quote/section）。生成后只检查页数和文件存在，不要检查 XML/字体/形状几何，不要寻找 LibreOffice；通过就立即汇报路径和每页要点。',
         templateDoc: '写文档',
@@ -593,7 +656,7 @@ window.__ModuleLoader__.load({
         templateMusic: '做音乐',
         templateMusicPrompt: '生成一段 <风格：lofi/upbeat/ambient> 的本地音乐：用 python scripts/studio.py music --out <路径.wav> --style <风格> --seconds <秒数> 生成 wav + mid；给出时长、BPM、文件路径。说明这是本地合成，不是云端模型；需要重新编曲就改参数重生成。',
         templateVocational: '智慧职教 / 刷课',
-        templateVocationalPrompt: '打开智慧职教课程页 <粘贴 URL>。先 python scripts/course.py progress 看已完成/未完成（fast 缓存；cached:true 不要重复读），再用 course.py status 判断 phase。视频用 course.py play，PPT 用 course.py ppt，题目用 course.py question 读题干和选项，再用 course.py answer --choice N --submit 作答，完成后 course.py next 进入下一回合。动作命令会返回 page/phase/progress，直接采用它，不要每个动作再跑一次 full status；只有 page 缺失、缓存过期或卡住时才 course.py status --full。如果 click 返回 changed:false/stalled:true，禁止重复点击，先 read --all 检查 iframe、scroll、wait-change，仍无变化就停下说明卡点。检测到考试/监考/交卷页面必须停止，不自动作答。',
+        templateVocationalPrompt: '打开智慧职教课程页 <粘贴 URL>，区分已完成和待学习内容。按顺序查看课程资料和视频，记录进度，练习题给出解析。页面没有变化时先核对状态，遇到登录、考试、监考或交卷时停止。',
         attachment: '附件',
         attachmentCopy: '复制路径',
         attachmentCopied: '已复制',
@@ -705,7 +768,7 @@ window.__ModuleLoader__.load({
         roleHint: '老大只跟你对话，把任务派给队员；队员在各自会话里执行，结果自动回到老大。',
         botEffort: '思考强度',
         botEffortAuto: '跟随默认',
-        botEffortHint: '所有 Bot 统一使用当前最新模型；这里只调思考强度。老大 max，队员 high；不提供 low。',
+        botEffortHint: '跟随默认会使用 DSH 当前选择。指定模型对新会话生效。思考强度默认老大 max，队员 high。',
         teamTemplate: '添加专家',
         teamTemplateConfirm: '建立/刷新团队模板？会创建或补全「老大 / 磁盘清理 / 大学事务」三个 Bot，不会覆盖你改过的设定。',
         teamTemplateDone: '团队已就绪：直接和老大对话就行',
@@ -748,6 +811,7 @@ window.__ModuleLoader__.load({
         overviewFailed: 'Failed',
         overviewAborted: 'Interrupted',
         overviewSuccess: 'Completed',
+        overviewReview: 'Review',
         overviewIdle: 'Idle',
         overviewDraft: 'Draft',
         overviewCurrent: 'Current',
@@ -780,9 +844,9 @@ window.__ModuleLoader__.load({
         guideStep3Bullet2: 'Memory: long-term preferences, routines and project context.',
         guideStep3Bullet3: 'Voice sits by the composer; themes sit under the top-right menu.',
         guideStep4Title: 'How it drives the computer',
-        guideStep4Body: 'It reads pages and controls first, not blind coordinates; it stops when stuck.',
-        guideStep4Bullet1: 'Edge / Chrome / Brave are selected automatically.',
-        guideStep4Bullet2: 'Approvals and popups appear as a card inside the Bot.',
+        guideStep4Body: 'Open Desktop under the composer to check the model, permissions and recent actions.',
+        guideStep4Bullet1: 'Read the target controls first. For a canvas, use only that window image.',
+        guideStep4Bullet2: 'Decide app access in the DSH session. Recheck the same window after each change.',
         guideStep4Bullet3: 'Exam and proctored pages are never auto-answered.',
         guideSkip: 'Later',
         guidePrev: 'Back',
@@ -823,6 +887,68 @@ window.__ModuleLoader__.load({
         difficultyHardHint: 'Deeper analysis with extra checks',
         localAccess: 'Local computer',
         computer: 'Computer',
+        desktop: 'Computer Use',
+        desktopApp: 'App access',
+        desktopInput: 'System input',
+        desktopAskHint: 'Check the app and scope in DSH. A denied or stopped operation will not be replayed automatically.',
+        desktopInputHint: 'System input can affect other windows. Decide separately in DSH.',
+        desktopMode: 'CUA mode for this task',
+        desktop_auto: 'Auto',
+        desktop_inspect: 'Inspect',
+        desktop_off: 'Off',
+        desktopHint_auto: 'Use DSH app permissions. Read the target window again after each action.',
+        desktopHint_inspect: 'CUA input is blocked. Selecting an app may launch it.',
+        desktopHint_off: 'Native CUA is blocked here. File and shell permissions stay unchanged.',
+        desktopBusy: 'Stop or finish the task before switching modes.',
+        desktopBlocked: 'System input blocked',
+        desktopAsk: 'System input managed by DSH',
+        desktopSkill: 'Host skill available',
+        desktopSkillMissing: 'Host skill not detected',
+        desktopModelHint: 'Check that your provider supports images and Computer Use.',
+        desktop_ptc: 'PTC',
+        desktop_direct: 'Native tool',
+        desktop_program: 'CUA program',
+        desktop_disabled: 'Disabled',
+        desktop_unavailable: 'Unavailable',
+        desktop_legacy: 'Legacy host',
+        desktopEnable: 'Enable Computer Use under DSH built-in plugins, then start a new task.',
+        desktopCheck: 'Check the OS, DSH native helper and current agent preset.',
+        desktopHistory: 'Desktop activity',
+        desktopPrevious: 'Previous desktop activity',
+        desktopPrefix: 'UI check: ',
+        desktopExisting: 'The text was already visible. Check the result.',
+        desktopError: 'An action failed. Check the window.',
+        desktopClosed: 'The original window closed. Check the result.',
+        desktopBlockedAction: 'An action was blocked. Check the result.',
+        desktopLive: 'Checked {checked}/{total}',
+        desktopSystem: 'System input {n}',
+        desktopEmpty: 'No actions yet. Opening this panel does not capture the screen.',
+        desktopCount: 'Reads',
+        desktopActions: 'Actions',
+        desktopRechecked: 'Rechecked',
+        desktopImages: 'Window captures {n}',
+        desktopFailures: 'Failed {n}',
+        desktopDenials: 'Blocked {n}',
+        desktopMatched: 'Expected text found',
+        desktopMissing: 'Expected text missing',
+        desktopPending: '{n} actions awaiting a new observation',
+        desktopNotRead: 'Awaiting the target window',
+        desktopNoChange: 'No visible change. Check the result.',
+        desktopReadback: 'Window rechecked. Review the result.',
+        desktopAssert: 'Add a UI check',
+        desktopAssertHint: 'Enter expected text in the draft. Bot checks the target accessibility tree.',
+        desktopPrivacy: 'This panel keeps action types and status. The model may receive window text and images. Hide sensitive content first.',
+        desktopStatus_running: 'Running',
+        desktopStatus_dispatched: 'Dispatched',
+        desktopStatus_observed: 'Observed',
+        desktopStatus_rechecked: 'Rechecked',
+        desktopStatus_unchanged: 'Unchanged',
+        desktopStatus_failed: 'Failed',
+        desktopStatus_blocked: 'Blocked',
+        desktopStatus_done: 'Done',
+        desktopStatus_unknown: 'Unknown',
+        templateDesktop: 'Use an app window',
+        templateDesktopPrompt: 'Use native DSH Computer Use in <app> and <window> to <task>. Check the target and read back the result. Do not send anything externally.\nUI check: ',
         activity: 'Activity',
         memory: 'Memory',
         localComputer: 'LOCAL COMPUTER',
@@ -1268,9 +1394,9 @@ window.__ModuleLoader__.load({
         template: 'Templates',
         templateTitle: 'Task templates',
         templateHomework: 'Web homework',
-        templateHomeworkPrompt: 'Do this web homework: <paste assignment URL>. Open it with python scripts/edge.py open <URL>, run read once to get all questions and controls, answer/fill them, submit, then read to confirm. Do not screenshot unless the page is canvas/PDF/image-only.',
+        templateHomeworkPrompt: 'Open the practice page <paste assignment URL>. Explain each problem, suggest answers and check authorized edits. Ask me before submitting. Stop at exams and proctored pages.',
         templateRead: 'Web digest',
-        templateReadPrompt: 'Open <URL> and read the full page with edge.py read; scroll down and read again for long pages. Return 5 key points, key numbers, and source quotes. Do not screenshot.',
+        templateReadPrompt: 'Read the text or accessible controls at <URL>. Return five key points, key figures and their sources. Do not capture images.',
         templateCleanup: 'Disk cleanup',
         templateCleanupPrompt: 'Only inventory C: and E: for space, caches, old backups, recycle bin and duplicates. Output a cleanup list and estimated reclaim; delete nothing until I confirm.',
         templateReview: 'Daily review',
@@ -1280,9 +1406,9 @@ window.__ModuleLoader__.load({
         templateWorkbench: 'Isolated workbench',
         templateWorkbenchPrompt: 'Run python scripts/sandbox.py status, create a workbench with create --name <task> [--copy <path>], then open --name <task>. Do experiments only inside that workbench and report the workspace/profile paths; do not touch the everyday browser profile.',
         templateOcr: 'Image / OCR',
-        templateOcrPrompt: 'When a page/image has no usable control tree: capture the target window with python scripts/computer.py window-shot <title> <png>, then run python scripts/ocr.py window <title> --lang eng (use eng+chi_sim if installed); act on the OCR text. Do not default to full-screen screenshots.',
+        templateOcrPrompt: 'Extract text from <app> in <window>. Read its controls first. If needed, capture only this window. Preserve headings, numbers and order. Flag uncertain text and make no changes.',
         templateCheckup: 'PC checkup',
-        templateCheckupPrompt: 'Do a read-only PC checkup: python scripts/computer.py screen / windows, inspect disk free space, memory/CPU, startup entries and abnormal processes; write a data-backed report without deleting files or changing settings. If cleanup is needed, recommend and wait for confirmation.',
+        templateCheckupPrompt: 'Check disk space, memory, CPU and startup entries. Summarize the figures and recommend next steps. Do not capture images, modify settings or delete files.',
         templatePpt: 'Make a deck',
         templatePptPrompt: 'Build a real PPT about <topic>: confirm audience, slide count and theme (midnight/warm/mono/aurora/ember), then run python scripts/studio.py ppt --out <deck.pptx> --spec <spec.json>; spec needs title, subtitle, theme and slides (bullets/stats/quote/section). After generation only verify page count and that the file exists—do not inspect XML/fonts/shape geometry or hunt for LibreOffice. Return the path and per-slide points immediately.',
         templateDoc: 'Write a document',
@@ -1294,7 +1420,7 @@ window.__ModuleLoader__.load({
         templateMusic: 'Make music',
         templateMusicPrompt: 'Generate local <style: lofi/upbeat/ambient> music: run python scripts/studio.py music --out <theme.wav> --style <style> --seconds <seconds> to produce WAV + MIDI. Return duration, BPM and path. State that it is local synthesis, not a cloud model; regenerate with new parameters for another arrangement.',
         templateVocational: 'Vocational course',
-        templateVocationalPrompt: 'Open the vocational course page <URL>. Run python scripts/course.py progress first for completed/pending counts (fast cache; if cached:true, do not re-read), then course.py status for the phase. Use course.py play for video, ppt for slides, question for quiz text/options, answer --choice N --submit to answer, and next to advance. Action commands return page/phase/progress — reuse that result instead of running full status after every click; only run status --full when the page is missing, cache is stale, or you are stuck. If a click returns changed:false/stalled:true, do not repeat it: read --all, check iframes, scroll, wait-change, then stop and report the blocker. Stop immediately on exam/proctored/submit-exam pages.',
+        templateVocationalPrompt: 'Open the course page <URL>. Identify completed and pending lessons. Review materials in order, track progress and explain practice problems. Recheck stalled pages. Stop at sign-in, exams, proctoring or submission.',
         attachment: 'Attachment',
         attachmentCopy: 'Copy path',
         attachmentCopied: 'Copied',
@@ -1406,7 +1532,7 @@ window.__ModuleLoader__.load({
         roleHint: 'The lead is the only bot you talk to; it delegates to members and receives their reports.',
         botEffort: 'Reasoning effort',
         botEffortAuto: 'Follow default',
-        botEffortHint: 'All bots share the latest model; this only changes reasoning effort. Lead: max, members: high; low is not offered.',
+        botEffortHint: 'Follow the DSH default or choose a model for new sessions. Effort defaults to max for leads and high for members.',
         teamTemplate: 'Add specialist',
         teamTemplateConfirm: 'Create or refresh the team template? Adds Boss / Disk cleanup / University bots; existing edits are kept.',
         teamTemplateDone: 'Team is ready — just talk to the Boss',
@@ -1707,6 +1833,9 @@ window.__ModuleLoader__.load({
     }
 
     function toolLabel(name, t) {
+      if (name === 'cua-app-access') return t('desktopApp')
+      if (name === 'cua-system-input') return t('desktopInput')
+      if (name === 'cua' || name === 'cua_run_code') return t('desktop')
       return t(TOOL_KEYS[name] || 'tool_default')
     }
 
@@ -2935,8 +3064,8 @@ window.__ModuleLoader__.load({
       const [tagline, setTagline] = useState(bot?.tagline || '')
       const [persona, setPersona] = useState(bot?.persona || '')
       const [presetId, setPresetId] = useState(bot?.presetId || '')
-      const [provider, setProvider] = useState(bot?.provider || '')
-      const [model, setModel] = useState(bot?.model || '')
+      const [provider, setProvider] = useState((bot?.modelPinned === false ? '' : bot?.provider) || '')
+      const [model, setModel] = useState((bot?.modelPinned === false ? '' : bot?.model) || '')
       const [effort, setEffort] = useState(bot?.reasoningEffort || '')
       const [workspace, setWorkspace] = useState(bot?.workspaceOverride || '')
       const [privilege, setPrivilege] = useState(bot?.privilege || 'standard')
@@ -2954,8 +3083,8 @@ window.__ModuleLoader__.load({
         setTagline(bot?.tagline || '')
         setPersona(bot?.persona || '')
         setPresetId(bot?.presetId || '')
-        setProvider(bot?.provider || '')
-        setModel(bot?.model || '')
+        setProvider((bot?.modelPinned === false ? '' : bot?.provider) || '')
+        setModel((bot?.modelPinned === false ? '' : bot?.model) || '')
         setEffort(bot?.reasoningEffort || '')
         setWorkspace(bot?.workspaceOverride || '')
         setPrivilege(bot?.privilege || 'standard')
@@ -3125,13 +3254,14 @@ window.__ModuleLoader__.load({
                   'select',
                   { value: provider, onChange: (event) => chooseProvider(event.target.value) },
                   h('option', { value: '' }, t('botModelAuto')),
+                  provider && !activeProvider ? h('option', { value: provider }, provider) : null,
                   providers.map((item) => h('option', { key: item.id, value: item.id }, item.name || item.id)),
                 ),
                 provider
                   ? h(
                       'select',
                       { value: model, onChange: (event) => setModel(event.target.value) },
-                      models.length === 0 ? h('option', { value: model }, model || t('botModelAuto')) : null,
+                      !models.some((item) => item.id === model) ? h('option', { value: model }, model || t('botModelAuto')) : null,
                       models.map((item) => h('option', { key: item.id, value: item.id }, item.name || item.id)),
                     )
                   : null,
@@ -3506,7 +3636,7 @@ window.__ModuleLoader__.load({
       )
     }
 
-    const actionStates = new Set(['approval', 'question', 'resume', 'failed', 'aborted'])
+    const actionStates = new Set(['approval', 'question', 'resume', 'failed', 'aborted', 'review'])
     const taskPriority = (item) => {
       if (item.status === 'approval' || item.status === 'question') return 0
       if (item.running) return 1
@@ -4445,6 +4575,7 @@ window.__ModuleLoader__.load({
       inputRef,
       sendMode,
       onToggleComputer,
+      desktop,
       onToggleRail,
       onToggleVoice,
       onReset,
@@ -4482,6 +4613,7 @@ window.__ModuleLoader__.load({
         inputRef?.current?.focus()
       }
       const templates = [
+        ...(desktop ? [{ title: 'templateDesktop', prompt: 'templateDesktopPrompt', icon: 'computer' }] : []),
         { title: 'templateHomework', prompt: 'templateHomeworkPrompt', icon: 'computer' },
         { title: 'templateRead', prompt: 'templateReadPrompt', icon: 'search' },
         { title: 'templateCleanup', prompt: 'templateCleanupPrompt', icon: 'trash' },
@@ -4899,9 +5031,14 @@ window.__ModuleLoader__.load({
             ),
             h(
               'button',
-              { type: 'button', className: 'gb-foot-btn', onClick: onToggleComputer, title: t('computer') },
+              { type: 'button', className: 'gb-foot-btn gb-desktop-toggle', onClick: onToggleComputer,
+                title: desktop ? t('desktopMode') : t('computer') },
               h(Icon, { name: 'computer', size: 11 }),
-              t('computer'),
+              desktop ? t('desktop') + (desktop.mode !== 'auto' ? ' · ' + t('desktop_' + desktop.mode) : '') : t('computer'),
+              running && desktop?.report?.actions > 0 && !desktop.previous
+                ? h('span', { className: 'gb-desktop-live' }, t('desktopLive', {
+                    checked: desktop.report.rechecked, total: desktop.report.actions,
+                  })) : null,
             ),
             onReplay
               ? h(
@@ -5060,6 +5197,92 @@ window.__ModuleLoader__.load({
           ),
         ),
         h('div', { className: 'gb-screen-note' }, t('screenLocalOnly')),
+      )
+    }
+
+    function desktopStatus(report, t) {
+      if (report.pending) return [t('desktopPending', { n: report.pending }), true]
+      if (report.failed) return [t('desktopError'), true]
+      if (report.closedWindows) return [t('desktopClosed'), true]
+      if (report.blockedWrite) return [t('desktopBlockedAction'), true]
+      if (report.unconfirmed) return [t('desktopNoChange'), true]
+      if (report.expectation === 'missing') return [t('desktopMissing'), true]
+      if (report.expectation === 'unread') return [t('desktopNotRead'), true]
+      if (report.expectation === 'matched') {
+        return report.preexisting ? [t('desktopExisting'), true] : [t('desktopMatched'), false]
+      }
+      return [report.rechecked ? t('desktopReadback') : '', false]
+    }
+
+    function DesktopTab({ snap, t, onRefresh, onAssert }) {
+      const [busy, setBusy] = useState(false)
+      const [error, setError] = useState('')
+      const info = snap.desktop
+      const report = info.report || {}
+      const ready = ['ptc', 'direct', 'program'].includes(info.route)
+      const locked = Boolean(snap.thread.running || snap.run || snap.approval)
+      const update = async (mode) => {
+        if (busy || locked || info.mode === mode) return
+        setBusy(true)
+        setError('')
+        try {
+          await apiPost('/desktop/mode', { threadId: snap.thread.id, mode })
+          await onRefresh()
+        } catch (e) {
+          setError(e.message)
+        } finally {
+          setBusy(false)
+        }
+      }
+      const [summary, warn] = desktopStatus(report, t)
+      return h('div', { className: 'gb-deck-scroll gb-desktop', 'aria-label': t('desktop') },
+        h('section', { className: 'gb-desktop-connection' },
+          h('div', { className: 'gb-desktop-title' },
+            h('strong', null, 'Computer Use'),
+            h('span', { className: ready ? 'is-ready' : 'is-warn' }, t('desktop_' + info.route)),
+          ),
+          h('div', { className: 'gb-desktop-model gb-mono' }, info.model || t('modelAuto')),
+          h('div', { className: 'gb-desktop-chips' },
+            h('span', null, t(info.skill ? 'desktopSkill' : 'desktopSkillMissing')),
+            h('span', null, t(info.systemInput === 'blocked' ? 'desktopBlocked' : 'desktopAsk')),
+          ),
+          ready ? !info.recommended && h('p', { className: 'is-warn' }, t('desktopModelHint'))
+            : h('p', { className: 'is-warn' }, t(info.route === 'disabled' ? 'desktopEnable' : 'desktopCheck')),
+        ),
+        h('section', null,
+          h('strong', null, t('desktopMode')),
+          h('div', { className: 'gb-desktop-modes', role: 'group', 'aria-label': t('desktopMode') },
+            ['auto', 'inspect', 'off'].map((mode) =>
+              h('button', { key: mode, type: 'button', 'aria-pressed': info.mode === mode,
+                disabled: busy || locked, onClick: () => update(mode) }, t('desktop_' + mode)))),
+          h('p', null, ready || info.mode !== 'auto' ? t('desktopHint_' + info.mode) : null),
+          locked ? h('p', null, t('desktopBusy')) : null,
+          error ? h('p', { role: 'alert', className: 'gb-desktop-error' }, error) : null,
+        ),
+        h('section', null,
+          h('strong', null, t(info.previous ? 'desktopPrevious' : 'desktopHistory')),
+          h('dl', { className: 'gb-desktop-counts' },
+            [['desktopCount', 'observations'], ['desktopActions', 'actions'], ['desktopRechecked', 'rechecked']].map(([title, key]) =>
+              h('div', { key }, h('dt', null, t(title)), h('dd', { className: 'gb-mono' }, report[key] || 0)))),
+          h('p', null, [t('desktopImages', { n: report.screenshots || 0 }), t('desktopFailures', { n: report.failed || 0 }),
+            t('desktopDenials', { n: report.blocked || 0 })].join(' · ')),
+          report.systemInputs > 0 ? h('p', { className: 'is-warn' }, t('desktopSystem', { n: report.systemInputs })) : null,
+          summary ? h('div', { role: 'status', className: warn ? 'is-warn' : 'is-ready' }, summary) : null,
+          report.recent?.length
+            ? h('ol', { className: 'gb-desktop-events' }, [...report.recent].reverse().map((event, index) =>
+                h('li', { key: index },
+                  h('time', null, formatClock(event.at)),
+                  h('code', null, event.method),
+                  h('span', { className: ['failed', 'blocked', 'unchanged'].includes(event.status) ? 'is-warn' : '' },
+                    t('desktopStatus_' + event.status)))))
+            : h('p', null, t('desktopEmpty')),
+        ),
+        h('section', null,
+          h('button', { className: 'gb-desktop-assert', type: 'button', onClick: onAssert, disabled: locked || !ready || info.mode === 'off' },
+            h(Icon, { name: 'plus', size: 13 }), t('desktopAssert')),
+          h('p', null, t('desktopAssertHint')),
+          h('p', null, t('desktopPrivacy')),
+        ),
       )
     }
 
@@ -6683,7 +6906,7 @@ window.__ModuleLoader__.load({
       )
     }
 
-    function ComputerPanel({ snap, t, tab, setTab, onClose, onToast, onReset, botId, onOpenThread, onRefresh, onRunSkill, onDeleteSkill, onCaptureSkill, skillBusy, captureBusy, onUndo, onCreateTeam, theme }) {
+    function ComputerPanel({ snap, t, tab, setTab, onAssert, onClose, onToast, onReset, botId, onOpenThread, onRefresh, onRunSkill, onDeleteSkill, onCaptureSkill, skillBusy, captureBusy, onUndo, onCreateTeam, theme }) {
       const [computer, setComputer] = useState(null)
       const [refreshTick, setRefreshTick] = useState(0)
 
@@ -6715,7 +6938,7 @@ window.__ModuleLoader__.load({
 
       return h(
         'aside',
-        { className: 'gb-deck', 'aria-label': t('localComputer'), style: { background: theme === 'warm' ? '#fff8ec' : theme === 'ink' ? '#fbfaf6' : theme === 'aurora' ? '#0f1819' : theme === 'ember' ? '#1c1815' : '#0a0b09', zIndex: 100, isolation: 'isolate' } },
+        { className: 'gb-deck', 'aria-label': t('localComputer'), style: { background: theme === 'warm' ? '#fff8ec' : theme === 'ink' ? '#fbfaf6' : theme === 'aurora' ? '#0f1819' : theme === 'ember' ? '#1c1815' : '#0a0b09', isolation: 'isolate' } },
         h(
           'div',
           { className: 'gb-deck-head' },
@@ -6740,6 +6963,7 @@ window.__ModuleLoader__.load({
           'div',
           { className: 'gb-tabs' },
           [
+            ...(snap.desktop ? [['desktop', 'computer']] : []),
             ['computer', 'computer'],
             ['activity', 'activity'],
             ['team', 'agents'],
@@ -6761,7 +6985,9 @@ window.__ModuleLoader__.load({
             ),
           ),
         ),
-        tab === 'computer'
+        tab === 'desktop' && snap.desktop
+          ? h(DesktopTab, { key: snap.thread.id, snap, t, onRefresh, onAssert })
+          : tab === 'computer'
           ? h(ComputerTab, { computer, t, onRefresh: refresh })
           : tab === 'activity'
             ? h(ActivityTab, { snap, t, onRetry: onReset, onUndo })
@@ -6892,7 +7118,8 @@ window.__ModuleLoader__.load({
                 { className: 'gb-pending-body' },
                 h('div', { className: 'gb-pending-reason' }, h('span', null, `${approval.botName || t('tool_default')} · `), h('b', null, toolLabel(approval.toolName, t))),
                 approval.reason ? h('p', null, approval.reason) : null,
-                h('div', { className: 'gb-pending-hint' }, t(approval.native ? 'approvalNativeHint' : 'approvalHint')),
+                h('div', { className: 'gb-pending-hint' }, t(approval.toolName === 'cua-app-access' ? 'desktopAskHint'
+                  : approval.toolName === 'cua-system-input' ? 'desktopInputHint' : approval.native ? 'approvalNativeHint' : 'approvalHint')),
               ),
               h(
                 'div',
@@ -7195,7 +7422,7 @@ window.__ModuleLoader__.load({
       const [groupEditor, setGroupEditor] = useState(null)
       const [offline, setOffline] = useState(false)
       const [toast, setToast] = useState(null)
-      const [tab, setTab] = useState('computer')
+      const [tab, setTab] = useState('desktop')
       const [rightOpen, setRightOpen] = useState(() => {
         try {
           return window.innerWidth > 1500
@@ -8914,8 +9141,13 @@ window.__ModuleLoader__.load({
             onAnswer: submitAnswer,
             onApproval: submitApproval,
             onStop: stop,
-            onNative: () => {
+            onNative: async () => {
               try {
+                const workspace = ctx.get?.('uiWorkspace')
+                if (liveApproval?.sessionId && workspace?.openSession) {
+                  await workspace.openSession(liveApproval.sessionId)
+                  return
+                }
                 ctx.layout.selectPanel(null)
               } catch {
                 showToast(t('approvalNativeManual'))
@@ -8996,9 +9228,12 @@ window.__ModuleLoader__.load({
             members: channel?.members || [],
             quote: quoteTarget,
             onClearQuote: () => setQuoteTarget(null),
+            desktop: snap.desktop,
             onToggleComputer: () => {
+              const target = snap.desktop ? 'desktop' : 'computer'
+              setTab(target)
               setRightOpen((value) => {
-                const next = !value
+                const next = !value || tab !== target
                 if (next && window.innerWidth <= 1500) setRailOpen(false)
                 return next
               })
@@ -9026,8 +9261,14 @@ window.__ModuleLoader__.load({
           ? h(ComputerPanel, {
               snap,
               t,
-              tab,
+              tab: tab === 'desktop' && !snap.desktop ? 'activity' : tab,
               setTab,
+              onAssert: () => {
+                setDraft((text) => /^[ \t]*(?:界面验收|UI check)[：:]/im.test(text) ? text : (text ? text.trimEnd() + '\n' : '') + t('desktopPrefix'))
+                setRightOpen(false)
+                if (window.innerWidth > 1100) setRailOpen(true)
+                requestAnimationFrame(() => inputRef.current?.focus())
+              },
               botId: snap.bot?.id,
               onOpenThread: openThread,
               onRefresh: refreshSnapshot,
@@ -10064,6 +10305,8 @@ body:has(.gb-root) #hax-log { opacity: .18 !important; }
 .gb-foot-btn { display: inline-flex; align-items: center; gap: 4px; height: 18px; padding: 0 6px; border: 1px solid var(--gb-line); border-radius: 4px; background: transparent; color: var(--gb-muted); font-size: 8px; letter-spacing: .04em; }
 .gb-foot-icon { width: 20px; padding: 0; justify-content: center; }
 .gb-rail-toggle { display: none !important; }
+.gb-foot-btn.gb-desktop-toggle { min-height: 24px; height: auto; font-size: 11px; padding: 2px 7px; cursor: pointer; color: var(--gb-text); }
+.gb-desktop-live { color: var(--gb-signal); font-variant-numeric: tabular-nums; }
 .gb-foot-btn:hover { color: var(--gb-text); border-color: var(--gb-line-strong); background: var(--gb-panel-2); }
 .gb-difficulty { display: inline-flex; align-items: center; gap: 2px; height: 22px; padding: 2px; border: 1px solid var(--gb-line); border-radius: 999px; background: color-mix(in srgb, var(--gb-panel-2) 55%, transparent); }
 .gb-difficulty-label { padding: 0 5px; color: var(--gb-faint); font-size: 7.5px; letter-spacing: .08em; text-transform: uppercase; white-space: nowrap; }
@@ -10147,15 +10390,16 @@ body:has(.gb-root) #hax-log { opacity: .18 !important; }
 .gb-pending-btn:disabled { opacity: .45; }
 
 /* right deck */
-.gb-deck { display: flex; flex-direction: column; flex: none; width: 346px; min-height: 0; border-left: 1px solid var(--gb-line); background: #0a0b09 !important; animation: gb-slide .26s ease both; }
+.gb-deck { display: flex; z-index: 100; flex-direction: column; flex: none; width: 346px; min-height: 0; border-left: 1px solid var(--gb-line); background: #0a0b09 !important; animation: gb-slide .26s ease both; }
 .gb-deck-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex: none; height: 62px; padding: 0 14px 0 16px; border-bottom: 1px solid var(--gb-line); }
 .gb-deck-title { display: flex; flex-direction: column; gap: 3px; }
 .gb-deck-name { font-size: 10px; font-weight: 680; letter-spacing: .14em; }
 .gb-deck-head-right { display: flex; align-items: center; gap: 4px; }
 .gb-live-pill { display: flex; align-items: center; gap: 5px; padding: 3px 6px; border: 1px solid var(--gb-line); border-radius: 4px; font-family: "Cascadia Code", Consolas, monospace; font-size: 7.5px; letter-spacing: .1em; color: var(--gb-muted); }
 .gb-deck-close { display: grid; }
-.gb-tabs { display: flex; align-items: center; gap: 2px; flex: none; padding: 8px 10px; border-bottom: 1px solid var(--gb-line); overflow-x: auto; scrollbar-width: none; }
-.gb-tabs::-webkit-scrollbar { display: none; }
+.gb-tabs { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 2px; flex: none; padding: 6px 8px; border-bottom: 1px solid var(--gb-line); }
+.gb-tabs .gb-tab { padding: 2px; justify-content: center; gap: 3px; font-size: 12px; line-height: 1.2; min-height: 28px; height: auto; white-space: normal; overflow-wrap: anywhere; }
+.gb-tabs .gb-tab svg { display: none; }
 .gb-tab { display: flex; align-items: center; gap: 5px; flex: none; height: 28px; padding: 0 9px; border: 0; border-radius: 6px; background: transparent; color: var(--gb-faint); font-size: 10px; }
 .gb-tab:hover { color: var(--gb-muted); background: color-mix(in srgb, var(--gb-panel-2) 45%, transparent); }
 .gb-tab.is-active { color: var(--gb-text); background: var(--gb-panel-2); }
@@ -10523,7 +10767,7 @@ body:has(.gb-root) #hax-log { opacity: .18 !important; }
 .gb-overview-status, .gb-overview-row time { font-size: 11px; text-align: right; }
 .gb-overview-status { display: inline-flex; gap: 6px; align-items: center; }
 .gb-overview-status::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
-.gb-overview-status.is-approval, .gb-overview-status.is-question, .gb-overview-status.is-resume { color: var(--gb-warn); }
+.gb-overview-status.is-review, .gb-overview-status.is-approval, .gb-overview-status.is-question, .gb-overview-status.is-resume { color: var(--gb-warn); }
 .gb-overview-status.is-failed, .gb-overview-status.is-aborted, .gb-overview-alert { color: var(--gb-error); }
 .gb-overview-status.is-running { color: var(--gb-signal); }
 .gb-overview-status.is-success::before { background: var(--gb-success); }
@@ -10557,6 +10801,33 @@ body:has(.gb-root) #hax-log { opacity: .18 !important; }
   .gb-rail .gb-thread-list { min-height: 100px; }
   .gb-rail .gb-bot-strip, .gb-rail .gb-new-btn { flex-shrink: 0; }
 }
+
+.gb-desktop { font-size: 13px; color: var(--gb-text); line-height: 1.52; overflow-wrap: anywhere; }
+.gb-desktop section { padding: 14px 3px; border-bottom: 1px solid var(--gb-line); }
+.gb-desktop section:last-child { border: 0; }
+.gb-desktop p { margin: 8px 0 0; font-size: 12px; color: var(--gb-muted); }
+.gb-desktop .gb-desktop-connection { padding: 12px; border: 1px solid var(--gb-line); border-radius: 10px; background: var(--gb-panel-2); }
+.gb-desktop-title, .gb-desktop-chips { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+.gb-desktop-title { justify-content: space-between; font-size: 15px; }
+.gb-desktop-title span { font-size: 12px; font-weight: 600; }
+.gb-desktop .is-ready { color: var(--gb-signal); }
+.gb-desktop .is-warn, .gb-desktop .gb-desktop-error { color: var(--gb-warn); }
+.gb-desktop-model { margin: 3px 0 10px; color: var(--gb-muted); font-size: 12px; }
+.gb-desktop-chips span { padding: 2px 6px; border: 1px solid var(--gb-line-strong); border-radius: 5px; font-size: 11px; }
+.gb-desktop-modes, .gb-desktop-counts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); margin: 9px 0 0; gap: 4px; }
+.gb-desktop-modes button, .gb-desktop-assert { min-height: 34px; padding: 4px; background: var(--gb-panel-2); color: var(--gb-text); font: inherit; border: 1px solid var(--gb-line); border-radius: 7px; cursor: pointer; }
+.gb-desktop button:hover, .gb-desktop button:focus-visible { border-color: var(--gb-signal); }
+.gb-desktop-modes button[aria-pressed=true] { background: var(--gb-signal); color: var(--gb-bg); font-weight: 650; }
+.gb-desktop button:disabled { opacity: .6; cursor: default; }
+.gb-desktop-counts div { display: flex; flex-direction: column-reverse; background: var(--gb-panel-2); border-radius: 7px; padding: 8px; text-align: center; }
+.gb-desktop-counts dt { font-size: 12px; color: var(--gb-muted); }
+.gb-desktop-counts dd { font-size: 19px; margin: 0; }
+.gb-desktop [role=status] { margin-top: 9px; font-weight: 600; }
+.gb-desktop-events { margin: 9px 0 0; padding: 0; }
+.gb-desktop-events li { display: grid; grid-template-columns: max-content minmax(0, 1fr) max-content; align-items: center; gap: 10px; padding: 5px 0; font-size: 12px; }
+.gb-desktop-events li + li { border-top: 1px solid var(--gb-line); }
+.gb-desktop-events time { color: var(--gb-muted); }
+.gb-desktop-assert { display: flex; width: 100%; justify-content: center; gap: 6px; align-items: center; }
 
 @media (prefers-reduced-motion: reduce) {
   .gb-root *, .gb-root *::before, .gb-root *::after { animation-duration: .001ms !important; animation-iteration-count: 1 !important; transition-duration: .001ms !important; scroll-behavior: auto !important; }
@@ -10625,7 +10896,7 @@ body:has(.gb-root) #hax-log { opacity: .18 !important; }
               stack: String(error?.stack || '').slice(0, 4000),
               componentStack: String(info?.componentStack || '').slice(0, 4000),
               at: Date.now(),
-              version: '6.35.0',
+              version: '6.36.0',
             }
             try {
               localStorage.setItem('dsh-bot-last-error', JSON.stringify(payload))
@@ -10646,7 +10917,7 @@ body:has(.gb-root) #hax-log { opacity: .18 !important; }
                 message: String(error?.message || error || ''),
                 stack: String(error?.stack || ''),
                 at: new Date().toISOString(),
-                version: '6.35.0',
+                version: '6.36.0',
               },
               null,
               2,

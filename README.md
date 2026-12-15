@@ -17,9 +17,26 @@ DSH Bot 不是聊天壳，而是把一台 Windows 电脑上的真实工作拆给
 - 需要新工种时，老大可以现场创建一个新 Bot 并立即派活；
 - 每天早上，全员在晨会群里汇报最近的工作，老大出纪要。
 
-所有执行都发生在你本机；没有云端账号，也没有隐藏上传。
+应用操作在本机执行。任务文字、工具结果、控件树和选中的窗口图像可能发送给当前模型服务商。使用前先收起无关的敏感内容。
 
 ## 核心能力
+
+### 6.36 桌面操作
+
+在 DSH 的内置插件中启用「自动电脑操作」，新建单人任务。在输入框下方点击 **桌面操作**，检查当前模型、原生工具和全局键鼠策略。建议从 **仅观察** 开始，验证目标后再按需切换到 **自动**。打开此面板不会截图。
+
+```text
+只查看 DSH Bot Lab 的 Synthetic batches 窗口，告诉我哪个批次的数量最大。
+不要填写或保存。
+界面验收：No batch selected
+```
+
+- **授权** 由 DSH 询问。Bot 可跳转到对应会话，不能代答。全局键鼠由宿主单独管理。
+- **先看再操作** 每次写入后回读原窗口。窗口关闭、输入被拦截、状态未变或缺少证据时，任务进入待复核。
+- **界面验收** 在任务里单独写一行预期文字。多行条件要同时出现在最终窗口的控件树中。上例只能核对没有选中批次，识别答案仍需对照画面检查。
+- **中断恢复** 先观察当前状态，避免重复点击保存。保存为技能时保留任务和限制，不复用旧窗口句柄与操作参数。
+
+查看[原生操作、隐私与演示程序](docs/COMPUTER_CONTROL.md)。在 Windows 上运行 `.\scripts\Start-DesktopFixture.ps1` 可打开只有虚构批次的测试窗口。演示程序本身不联网，使用模型会按服务商规则计费。
 
 ### 6.35 工作台
 
@@ -79,13 +96,13 @@ DSH Bot 不是聊天壳，而是把一台 Windows 电脑上的真实工作拆给
 ### 模型
 
 - Bot 默认跟随 **DSH 当前选择的默认模型**，不硬编码供应商；
-- 可在 Bot 编辑页或派活时覆盖 `model` / `effort`；
+- 在 Bot 编辑页可指定服务商和模型，选择“跟随默认”即可恢复。模型选择对新会话生效。派活使用成员的模型，可按任务调整思考强度。
 - 如果 DSH 还没有可用模型，界面会提示先接入 API，而不是让任务直接报错；
 - 首次安装只有 **老大** 一个 Bot；需要专家时再点欢迎页/团队页的「添加专家团队」。
 
 ### 本机操作
 
-- 右侧 `LOCAL COMPUTER` 实时显示 CPU / 内存 / 磁盘 / 窗口 / 屏幕；
+- 右侧“电脑”页提供旧版 CPU、内存、磁盘、窗口和屏幕预览。此页与“桌面操作”的原生 CUA 模式分别管理。
 - 默认浏览器是 **Microsoft Edge**；没有 Edge 时自动选择 Chrome / Brave / Chromium / Firefox，用户正在使用的浏览器优先；`--browser chrome|brave|firefox` 可指定；`set DSH_BOT_BROWSER=chrome` 可改默认；
 - 网页任务默认走 **UI Automation 底层**：`edge.py read` 读取全文和控件，`click --name` / `type --name --text` / `select --name` 直接操作；不默认截图；
 - 长页面用 `edge.py scroll down` 分页读取；`wait` 等待加载；`back/forward/reload` 不重新开浏览器；
@@ -208,7 +225,8 @@ python scripts/computer.py screen
 
 ```powershell
 node scripts/check-client.cjs    # 服务端/客户端语法 + client 激活守卫
-npm test                       # 临时数据下的恢复、任务总览、派活、历史测试
+npm run test:desktop             # 原生工具、授权、回读、预算和中断恢复的离线测试
+npm test                         # 上述桌面测试及恢复、任务总览、派活和历史回归
 node scripts/smoke-team.mjs      # 访问运行中的桌面，bootstrap 可能打开会话并触发晨会
 node scripts/e2e-team.mjs --yes  # 可选：真实模型直答 + 派活回执（消耗额度）
 ```
@@ -225,6 +243,7 @@ node scripts/e2e-team.mjs --yes  # 可选：真实模型直答 + 派活回执（
 
 ## API 与文档
 
+- [桌面操作与演示](docs/COMPUTER_CONTROL.md)
 - [docs/API.md](docs/API.md)：全部 HTTP 路由、请求体、安全边界
 - [docs/TEAM.md](docs/TEAM.md)：按需添加专家与角色设计
 - [docs/DISTILLATION.md](docs/DISTILLATION.md)：高星项目蒸馏清单
@@ -240,7 +259,8 @@ node scripts/e2e-team.mjs --yes  # 可选：真实模型直答 + 派活回执（
 
 ## 隐私
 
-- 不包含遥测、不访问外部服务；截图和记忆只在本机；
+- 使用远程模型时，由 DSH 发送模型所需的上下文。选择应用可能启动它，窗口内容也可能包含私人数据。
+- 新增的桌面记录只存动作类型、时间、计数和结果。会话、提示词、模型回复、日志和手动保存的技能仍可能包含敏感信息，DSH 自身也可能保存附件。不要把密钥写进任务或验收条件。
 - 仓库和示例不包含账号、邮箱、密钥、真实 IP 或本机截图；
 - 运行时数据写入 `DSH_HOME`，不会进入插件目录；
 - 如果准备公开自己的 fork，请先检查 `storages/` 和截图。

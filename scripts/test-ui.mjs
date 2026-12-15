@@ -28,7 +28,7 @@ const quota = { day: 'local', tokens: 16400, limit: 20000 }
 const threads = [
   ['a', '整理本周的工作记录', 0, 'success'],
   ['b', '复核交付清单', 0, 'resume'],
-  ['c', '准备周报', 0, 'idle'],
+  ['c', '准备周报', 0, 'review'],
   ['d', '整理访谈纪要', 1, 'question'],
   ['e', '调研同类产品的更新记录', 2, 'running'],
   ['f', '团队晨会', 0, 'idle', 'group'],
@@ -39,10 +39,21 @@ const threads = [
   emoji: kind === 'group' ? '☀️' : bots[n].emoji, updatedAt: Date.now() - (i + 1) * 1200000,
 }))
 const messages = { a: [{ kind: 'user', id: '1', seq: 1, text: '请整理周一到周五的记录。', time: Date.now() - 60000 }] }
+let historic = false, desktopMode = 'auto', nativeApproval = false, failMode = false, desktopDisabled = false
+const desktop = () => ({
+  previous: historic, route: desktopDisabled ? 'disabled' : 'ptc', mode: desktopMode, model: 'deepseek-flash', recommended: true, systemInput: 'blocked', skill: true,
+  report: { unconfirmed: historic, observations: 7, actions: 3, rechecked: 3, failed: 0, pending: 0, blocked: 1,
+    screenshots: 1, unchanged: 0, expectation: 'matched', recent: [
+      { method: 'getState', status: 'observed' }, { method: 'click', status: 'dispatched' },
+      { method: 'getState', status: 'rechecked' },
+    ].map((item, i) => ({ ...item, at: 1800000000000 + i * 1000 })) },
+})
 function snapshot(id) {
   const thread = threads.find((item) => item.id === id)
   const bot = bots.find((item) => item.id === thread.botId)
   return {
+    ...(id === 'f' ? {} : { desktop: desktop() }),
+    ...(nativeApproval ? { approval: { id: 'request', native: true, toolName: 'cua-app-access', sessionId: 'session-demo', reason: 'DSH Bot Lab' } } : {}),
     ok: true, bot, bots, activeBotId: bot.id, quota, thread, items: messages[id] || [],
     ...(id === 'f' && {
       channel: { id, name: thread.title, members: bots },
@@ -68,6 +79,12 @@ await page.route('**/*', async (route) => {
   const json = (data, status = 200) => route.fulfill({ status, json: data })
   if (api === '/bootstrap') return json(snapshot('a'))
   if (api === '/state') return json(snapshot(url.searchParams.get('thread')))
+  if (api === '/desktop/mode') {
+    assert.equal(body.threadId, 'a')
+    if (failMode) return json({ ok: false, error: '请稍后再试' }, 409)
+    desktopMode = body.mode
+    return json({ ok: true, mode: body.mode })
+  }
   if (api === '/channel/messages') {
     const cursor = url.searchParams.get('beforeId')
     if (url.searchParams.get('threadId') !== 'f' || url.searchParams.get('before') !== '200' ||
@@ -146,6 +163,7 @@ try {
       const mod = factory((name) => ({ react: window.React, 'react-dom': window.ReactDOM })[name])
       mod.apply({
         effect: (fn) => fn(), layout: { selectPanel() {} },
+        get: (name) => name === 'uiWorkspace' ? { openSession(id) { window.chosenSession = id } } : undefined,
         locale: { register() {}, bind: () => (key) => key, getLocale: () => ({ id: 'zh' }), subscribe() {} },
         slots: { inject: (_, fn) => fn(), register({ name }, Page) {
           if (name === 'main') window.ReactDOM.createRoot(document.querySelector('#root')).render(window.React.createElement(Page))
@@ -155,6 +173,44 @@ try {
   })
   await page.addScriptTag({ path: fileURLToPath(new URL('../client.js', import.meta.url)) })
   await titleIs('整理本周')
+  const openDesktop = () => find('.gb-desktop-toggle').click()
+  const modes = find('.gb-desktop-modes button')
+  await openDesktop()
+  await find('.gb-desktop').waitFor()
+  assert.match(await find('.gb-desktop').innerText(), /PTC/)
+  assert.match(await find('.gb-desktop').innerText(), /验收文字已命中/)
+  await modes.nth(1).click()
+  await find('.gb-desktop-modes button:nth-child(2)[aria-pressed=true]').waitFor()
+  assert.equal(desktopMode, 'inspect')
+  await capture('computer-use')
+  historic = true
+  await find('.gb-desktop').filter({ hasText: '上轮桌面操作' }).waitFor({ timeout: 4000 })
+  assert.match(await find('.gb-desktop [role=status]').innerText(), /回读后界面未变/)
+  historic = false
+  await find('.gb-tab').filter({ hasText: '活动' }).click()
+  await openDesktop()
+  await find('.gb-desktop-modes').waitFor({ timeout: 4000 })
+  failMode = true
+  await modes.nth(2).click()
+  await find('.gb-desktop-error').waitFor()
+  assert.equal(await modes.nth(1).getAttribute('aria-pressed'), 'true')
+  failMode = false
+  await modes.first().click()
+  await find('.gb-desktop-modes button:first-child[aria-pressed=true]').waitFor()
+  await composer.fill('测试草稿')
+  await find('.gb-desktop-assert').click()
+  assert.equal(await composer.inputValue(), '测试草稿\n界面验收：')
+  assert.equal(sends.length, 0)
+  assert.equal(pages.has('/computer'), false, 'viewing CUA counters must not open the legacy screen preview')
+  nativeApproval = true
+  await find('.gb-pending.is-approval').waitFor()
+  assert.match(await find('.gb-pending').innerText(), /DSH Bot Lab/)
+  await find('.gb-pending-btn.is-primary').click()
+  assert.equal(await page.evaluate(() => window.chosenSession), 'session-demo')
+  assert.equal(pages.has('/approval'), false)
+  nativeApproval = false
+  await find('.gb-pending').waitFor({state:'hidden'})
+  console.log('PASS desktop modes, failures, verification draft, native approval routing without screen capture')
   await composer.fill('留在第一个任务')
   await capture('workspace')
   await overview.click()
@@ -165,7 +221,8 @@ try {
   await checkBox('.gb-overview')
   await capture('overview')
   await filterBy('待处理')
-  assert.equal(await rows.count(), 2)
+  assert.equal(await rows.count(), 3)
+  assert.match(await rows.filter({ hasText: '准备周报' }).textContent(), /待复核/)
   await filterBy('运行中')
   assert.match(await rows.innerText(), /调研/)
   await filterBy('草稿')
@@ -308,6 +365,14 @@ try {
     await checkBox('.gb-theme-trigger')
     if (width === 390) {
       await capture('phone-workspace')
+      desktopDisabled = true
+      await openDesktop()
+      await find('.gb-desktop').filter({ hasText: '未开启' }).waitFor()
+      await checkBox('.gb-desktop-modes')
+      assert.ok(await find('.gb-desktop').evaluate((el) => el.scrollWidth <= el.clientWidth + 1))
+      await capture('phone-computer-use')
+      await find('.gb-deck-close').click()
+      desktopDisabled = false
       await page.keyboard.press('Control+k')
       await searchInput.fill('记录')
       await next.waitFor()

@@ -1,4 +1,14 @@
-# DSH Bot v6.35.0
+# DSH Bot v6.36.0
+
+## Native Computer Use
+
+Open Desktop below the message box in a single task. Choose observation-only mode to inspect a window, then switch to automatic while idle to allow input within DSH permissions. Add a UI check to verify expected text in the target accessibility tree. Reopen a stopped task by checking the window before repeating any action.
+
+The native integration uses DSH tools and the [bot-desktop skill](../skills/bot-desktop/SKILL.md). It keeps user decisions in the DSH session. It does not change system input policy, install drivers or grant application access. Window contents can be sent to the selected model. The Desktop modes do not restrict separate file, shell or screen-preview features.
+
+See the [Windows practice app and troubleshooting guide](COMPUTER_CONTROL.md) and [diagnostic CLI](API.md#桌面操作). Run `npm test` for offline checks. The manual demo uses fictional data and makes no model call on startup.
+
+## 6.35.0
 
 ## Search and group history
 

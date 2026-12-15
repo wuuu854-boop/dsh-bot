@@ -1,6 +1,6 @@
 {
   "name": "@local/dsh-bot",
-  "version": "6.35.0",
+  "version": "6.36.0",
   "private": true,
   "type": "module",
   "description": "DSH Bot: a Grok-Bot-inspired local autonomous agent workbench for DeepSeek Harness, with multi-bot group chats, cross-bot dispatch and git-backed memory.",
@@ -12,11 +12,13 @@
   },
   "files": [
     "index.js",
+    "skills/bot-desktop/SKILL.md",
     "client.js",
     "cordis.patch.yml",
     "locale/*.json",
     "scripts/*.py",
     "scripts/*.ps1",
+    "scripts/DesktopFixture.cs",
     "scripts/*.mjs",
     "contain-foreign-ai.cmd",
     "contain-foreign-browser.cmd",
@@ -57,8 +59,9 @@
   },
   "scripts": {
     "check": "node scripts/check-client.cjs",
-    "test": "node --test scripts/test-state-recovery.mjs scripts/test-overview.mjs scripts/test-dispatch.mjs scripts/test-history.mjs",
+    "test": "node --test scripts/test-state-recovery.mjs scripts/test-overview.mjs scripts/test-dispatch.mjs scripts/test-history.mjs scripts/test-computer-use.mjs",
     "test:ui": "node scripts/test-ui.mjs",
+    "test:desktop": "node --test scripts/test-computer-use.mjs",
     "smoke": "node scripts/smoke-team.mjs",
     "e2e": "node scripts/e2e-team.mjs",
     "bot": "node scripts/bot_cli.mjs"
