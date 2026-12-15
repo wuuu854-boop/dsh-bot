@@ -44,12 +44,18 @@ function snapshot(id) {
   const bot = bots.find((item) => item.id === thread.botId)
   return {
     ok: true, bot, bots, activeBotId: bot.id, quota, thread, items: messages[id] || [],
+    ...(id === 'f' && {
+      channel: { id, name: thread.title, members: bots },
+      channelHistory: { hasMore: true, oldestTime: 200, oldestId: 'last & 3' },
+      items: [{ kind: 'user', time: 200, id: 'last & 3', text: '同一毫秒的第三条' }],
+    }),
     threads: threads.filter((row) => row.botId === bot.id || row.kind === 'group'),
     modelReady: true, roster: bots, ts: Date.now(), stats: {}, budget: {}, assignments: [], skills: [],
   }
 }
 const sends = []
 let delayOpen = false, failOpen = false, failSend = false, failOverview = false
+let failSearchPage = false
 const pages = new Set()
 await page.route('**/*', async (route) => {
   const req = route.request()
@@ -62,6 +68,18 @@ await page.route('**/*', async (route) => {
   const json = (data, status = 200) => route.fulfill({ status, json: data })
   if (api === '/bootstrap') return json(snapshot('a'))
   if (api === '/state') return json(snapshot(url.searchParams.get('thread')))
+  if (api === '/channel/messages') {
+    const cursor = url.searchParams.get('beforeId')
+    if (url.searchParams.get('threadId') !== 'f' || url.searchParams.get('before') !== '200' ||
+        !['last & 3', 'z2'].includes(cursor)) {
+      errors.push('Wrong group history cursor')
+      return json({ ok: false }, 400)
+    }
+    const more = cursor === 'last & 3'
+    return json({ ok: true, hasMore: more, messages: [{
+      id: more ? 'z2' : 'z3', time: 200, kind: 'user', text: more ? '同一毫秒的第二条' : '同一毫秒的第一条',
+    }] })
+  }
   if (api === '/overview') return failOverview ? json({ ok: false, error: '模拟断网' }, 503) : json({ ok: true, threads, quota })
   if (api === '/open') {
     if (delayOpen && body.threadId === 'b') await sleep(500)
@@ -79,6 +97,15 @@ await page.route('**/*', async (route) => {
     const seq = items.length + 1
     items.push({ kind: 'user', seq, id: String(seq), time: Date.now(), text: body.text })
     return json({ ok: true })
+  }
+  if (api === '/search' && url.searchParams.get('q') === '记录') {
+    const offset = Number(url.searchParams.get('offset'))
+    if (offset && failSearchPage) return json({ ok: false, error: '翻页失败' }, 503)
+    const total = url.searchParams.get('scope') === 'all' ? 43 : 1
+    const results = Array.from({ length: total }, (_, i) => ({
+      threadId: 'a', id: String(42 - i), kind: 'user', text: '记录第' + (i + 1) + '条', time: 500 - i,
+    }))
+    return json({ ok: true, total, results: results.slice(offset, offset + 40) })
   }
   if (api === '/search') return json({ ok: true, results: [
     { threadId: 'a', id: '0', kind: 'user', text: '最早的消息', time: 100 },
@@ -221,6 +248,34 @@ try {
   await page.keyboard.press('Escape')
   await find('.gb-overview').waitFor({ state: 'detached' })
   await page.keyboard.press('Control+k')
+  const searchInput = find('.gb-search-overlay input')
+  await searchInput.fill('记录')
+  const pager = find('.gb-search-pager')
+  const next = pager.getByRole('button', { name: '下一页' })
+  const prev = pager.getByRole('button', { name: '上一页' })
+  await next.waitFor()
+  assert.equal(await find('.gb-search-item').count(), 40)
+  assert.equal(await prev.isDisabled(), true)
+  failSearchPage = true
+  await next.click()
+  await find('.gb-search-empty[role=alert]').filter({ hasText: '翻页失败' }).waitFor()
+  failSearchPage = false
+  await find('.gb-search-panel').getByRole('button', { name: '重试' }).click()
+  await find('.gb-search-item').filter({ hasText: '记录第43条' }).waitFor()
+  assert.equal(await find('.gb-search-item').count(), 3)
+  assert.equal(await next.isDisabled(), true)
+  await prev.click()
+  await find('.gb-search-item').filter({ hasText: '记录第1条' }).waitFor()
+  await next.click()
+  await find('.gb-search-item').filter({ hasText: '记录第43条' }).waitFor()
+  await find('.gb-search-scope-btn').first().click()
+  await find('.gb-search-item').filter({ hasText: '记录第1条' }).waitFor()
+  assert.equal(await find('.gb-search-item').count(), 1)
+  assert.equal(await pager.count(), 0)
+  await find('.gb-search-scope-btn').last().click()
+  await next.click()
+  await find('.gb-search-item').filter({ hasText: '记录第43条' }).waitFor()
+  console.log('PASS search pagination, failed-page retry and scope reset')
   await find('.gb-search-overlay input').fill('最早')
   await find('.gb-search-hint').filter({ hasText: '有 2 个会话' }).waitFor()
   await find('.gb-search-item').click()
@@ -228,6 +283,20 @@ try {
   await titleIs('整理本周')
   await page.keyboard.press('Escape')
   await find('.gb-context-list').waitFor({ state: 'detached' })
+  await page.keyboard.press('Control+f')
+  await find('.gb-search-scope-btn.is-active').waitFor()
+  assert.equal(await find('.gb-search-scope-btn.is-active').innerText(), '本会话')
+  await page.keyboard.press('Escape')
+  await threadButton('团队晨会').click()
+  await titleIs('团队晨会')
+  const earlier = find('.gb-history-load button')
+  await earlier.click()
+  await find('.gb-user-text').filter({ hasText: '同一毫秒的第二条' }).waitFor()
+  await earlier.click()
+  await find('.gb-history-end').waitFor()
+  assert.deepEqual(await find('.gb-user-text').allTextContents(),
+    ['同一毫秒的第一条', '同一毫秒的第二条', '同一毫秒的第三条'])
+  console.log('PASS group history cursor encoding, page boundaries and chronological order')
   await threadButton('复核').click()
   await titleIs('复核')
   for (const [width, height] of [[1060, 650], [600, 640], [390, 710]]) {
@@ -237,7 +306,19 @@ try {
     const tools = await find('.gb-topbar-meta').boundingBox()
     assert.ok(title.width > 30 && (title.x + title.width <= tools.x + 1 || title.y + title.height <= tools.y), 'Title overlaps toolbar')
     await checkBox('.gb-theme-trigger')
-    if (width === 390) await capture('phone-workspace')
+    if (width === 390) {
+      await capture('phone-workspace')
+      await page.keyboard.press('Control+k')
+      await searchInput.fill('记录')
+      await next.waitFor()
+      await checkBox('.gb-search-pager')
+      await checkBox('.gb-search-pager button:last-child')
+      assert.ok(await find('.gb-search-text').first().evaluate((el) => parseFloat(getComputedStyle(el).fontSize) >= 12))
+      assert.ok(await find('.gb-search-results').evaluate((el) => el.scrollWidth <= el.clientWidth + 1))
+      assert.match(await pager.innerText(), /1–40.*43/)
+      await capture('phone-search')
+      await page.keyboard.press('Escape')
+    }
     await find('.gb-rail-toggle').click()
     await overview.click()
     await rows.first().waitFor()

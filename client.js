@@ -14,6 +14,7 @@ window.__ModuleLoader__.load({
 
     const NS = 'dsh-bot'
     const API_BASE = '/dsh-bot/api'
+    const SEARCH_PAGE_SIZE = 40
     const PANEL_ID = 'dsh-bot'
     const STORAGE_VOICE = 'dshbot.voice'
     const STORAGE_RAIL = 'dshbot.rail'
@@ -266,7 +267,10 @@ window.__ModuleLoader__.load({
         searchTitle: '搜索消息',
         searchPlaceholder: '搜索会话、记忆，或输入命令…',
         searchEmpty: '没有匹配的消息或记忆',
-  searchFailed: '搜索失败',
+        searchFailed: '搜索失败',
+        previousPage: '上一页',
+        nextPage: '下一页',
+        searchRange: '第 {start}–{end} 条，共 {total} 条',
         searchHint: 'Ctrl K 打开命令中心；输入关键词搜索全部会话与记忆',
         commandTitle: '命令中心',
         historyContext: '历史消息',
@@ -964,7 +968,10 @@ window.__ModuleLoader__.load({
         searchTitle: 'Search messages',
         searchPlaceholder: 'Search chats, memory, or type a command…',
         searchEmpty: 'No matching messages or memories',
-  searchFailed: 'Search failed',
+        searchFailed: 'Search failed',
+        previousPage: 'Previous',
+        nextPage: 'Next',
+        searchRange: '{start}–{end} of {total}',
         searchHint: 'Ctrl K opens the command center; type to search all chats and memory',
         commandTitle: 'Command center',
         historyContext: 'Message context',
@@ -7122,6 +7129,9 @@ window.__ModuleLoader__.load({
       const [searchQuery, setSearchQuery] = useState('')
       const [searchScope, setSearchScope] = useState('thread')
       const [searchResults, setSearchResults] = useState([])
+      const [searchOffset, setSearchOffset] = useState(0)
+      const [searchTotal, setSearchTotal] = useState(0)
+      const [searchRetry, setSearchRetry] = useState(0)
       const [searchBusy, setSearchBusy] = useState(false)
       const [searchError, setSearchError] = useState('')
       const [pinnedOpen, setPinnedOpen] = useState(false)
@@ -7288,13 +7298,13 @@ window.__ModuleLoader__.load({
           ? Number(olderItems[0].time) || 0
           : Number(snap?.channelHistory?.oldestTime) || 0
         if (!cursor) return
+        const beforeId = olderItems[0]?.id || snap?.channelHistory?.oldestId || ''
+        const params = new URLSearchParams({ threadId: channelId, before: cursor, beforeId, limit: 40 })
         const element = scrollRef.current
         historyAnchorRef.current = element ? { height: element.scrollHeight, top: element.scrollTop } : null
         setHistoryBusy(true)
         try {
-          const data = await apiGet(
-            `/channel/messages?threadId=${encodeURIComponent(channelId)}&before=${cursor}&limit=40`,
-          )
+          const data = await apiGet('/channel/messages?' + params)
           if (!isCurrent()) return
           const page = Array.isArray(data.messages) ? data.messages : []
           setOlderItems((current) => {
@@ -8027,6 +8037,11 @@ window.__ModuleLoader__.load({
       )
 
       useEffect(() => {
+        setSearchOffset(0)
+        setSearchTotal(0)
+      }, [searchOpen, searchQuery, searchScope, threadId])
+
+      useEffect(() => {
         if (!searchOpen) return undefined
         const query = searchQuery.trim()
         setUnavailableThreads(0)
@@ -8034,31 +8049,34 @@ window.__ModuleLoader__.load({
         setSearchBusy(Boolean(query))
         setSearchResults([])
         if (!query) return undefined
-        let alive = true
+        const controller = new AbortController()
         const timer = setTimeout(async () => {
-          setSearchBusy(true)
           try {
-            const params = new URLSearchParams({ q: query, limit: '40' })
+            const params = new URLSearchParams({ q: query, limit: SEARCH_PAGE_SIZE, offset: searchOffset, compact: 1 })
             if (searchScope === 'all') params.set('scope', 'all')
             else if (threadId) params.set('threadId', threadId)
-            const data = await apiGet(`/search?${params.toString()}`)
-            if (!alive) return
-            setSearchResults(Array.isArray(data.results) ? data.results : [])
+            const data = await apiRequest('/search?' + params, { signal: controller.signal })
+            if (controller.signal.aborted) return
+            const results = Array.isArray(data.results) ? data.results : []
+            const total = Number(data.total) || results.length
+            if (searchOffset && searchOffset >= total) {
+              setSearchOffset(0)
+              return
+            }
+            setSearchTotal(total)
+            setSearchResults(results)
             setUnavailableThreads(Number(data.unavailableThreads) || 0)
           } catch (error) {
-            if (alive) {
-              setSearchResults([])
-              setSearchError(String(error?.message || error))
-            }
+            if (!controller.signal.aborted) setSearchError(String(error?.message || error))
           } finally {
-            if (alive) setSearchBusy(false)
+            if (!controller.signal.aborted) setSearchBusy(false)
           }
         }, 250)
         return () => {
-          alive = false
+          controller.abort()
           clearTimeout(timer)
         }
-      }, [searchOpen, searchQuery, searchScope, threadId])
+      }, [searchOpen, searchQuery, searchScope, threadId, searchOffset, searchRetry])
 
       useEffect(() => {
         const onKeyDown = (event) => {
@@ -8069,6 +8087,7 @@ window.__ModuleLoader__.load({
           }
           if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'f') {
             event.preventDefault()
+            setSearchScope('thread')
             setSearchOpen(true)
           }
           if (event.key === 'Escape') setSearchOpen(false)
@@ -8383,11 +8402,7 @@ window.__ModuleLoader__.load({
             seen.add(key)
             return true
           })
-          .sort(
-            (left, right) =>
-              (left.time || 0) - (right.time || 0) ||
-              String(left.id || '').localeCompare(String(right.id || '')),
-          )
+          .sort((left, right) => (left.time || 0) - (right.time || 0))
       }
       const stream = snap.stream
       const running = Boolean(snap.thread?.running)
@@ -9134,6 +9149,10 @@ window.__ModuleLoader__.load({
                           { className: 'gb-search-empty', role: 'alert' },
                           h(Icon, { name: 'alert', size: 14 }),
                           `${t('searchFailed')}: ${searchError}`,
+                          h('button', {
+                            className: 'gb-small-btn', type: 'button',
+                            onClick: () => setSearchRetry((value) => value + 1),
+                          }, t('retry')),
                         )
                       : !searchQuery.trim()
                       ? h(
@@ -9198,6 +9217,24 @@ window.__ModuleLoader__.load({
                             )
                           }),
                 ),
+                searchQuery.trim() && searchTotal > SEARCH_PAGE_SIZE
+                  ? h('div', { className: 'gb-search-pager' },
+                      h('button', {
+                        type: 'button', className: 'gb-small-btn',
+                        disabled: searchBusy || searchOffset === 0,
+                        onClick: () => setSearchOffset(Math.max(0, searchOffset - SEARCH_PAGE_SIZE)),
+                      }, t('previousPage')),
+                      h('span', { role: 'status' }, !searchBusy && !searchError
+                        ? t('searchRange', {
+                            start: searchOffset + 1, end: searchOffset + searchResults.length, total: searchTotal,
+                          }) : ''),
+                      h('button', {
+                        type: 'button', className: 'gb-small-btn',
+                        disabled: searchBusy || searchOffset + SEARCH_PAGE_SIZE >= searchTotal,
+                        onClick: () => setSearchOffset(searchOffset + SEARCH_PAGE_SIZE),
+                      }, t('nextPage')),
+                    )
+                  : null,
               ),
             )
           : null,
@@ -9766,20 +9803,23 @@ body:has(.gb-root) #hax-log { opacity: .18 !important; }
 .gb-search-close { width: 22px; height: 22px; border: 0; border-radius: 6px; background: transparent; color: var(--gb-faint); font-size: 15px; }
 .gb-search-close:hover { background: color-mix(in srgb, var(--gb-panel-2) 70%, transparent); color: var(--gb-text); }
 .gb-search-scope { display: flex; gap: 2px; flex: none; padding: 2px; border: 1px solid var(--gb-line); border-radius: 6px; }
-.gb-search-scope-btn { padding: 2px 6px; border: 0; border-radius: 4px; background: transparent; color: var(--gb-faint); font-size: 8px; }
-.gb-search-scope-btn.is-active { background: color-mix(in srgb, var(--gb-panel-2) 80%, transparent); color: var(--gb-text); }
 .gb-pins-title { flex: 1; color: var(--gb-text); font-size: 12px; }
 .gb-pin-row { display: flex; align-items: center; gap: 4px; }
 .gb-pin-row .gb-search-item { flex: 1; min-width: 0; }
-.gb-search-scope-btn { padding: 2px 6px; border: 0; border-radius: 4px; background: transparent; color: var(--gb-faint); font-size: 8px; }
+.gb-search-scope-btn { padding: 4px 6px; border: 0; border-radius: 4px; background: transparent; color: var(--gb-muted); font-size: 12px; }
 .gb-search-scope-btn.is-active { background: color-mix(in srgb, var(--gb-panel-2) 80%, transparent); color: var(--gb-text); }
 .gb-search-results { display: flex; flex-direction: column; gap: 2px; padding: 6px; overflow: auto; }
+.gb-search-pager { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 6px; padding: 8px 12px; border-top: 1px solid var(--gb-line); font-size: 12px; color: var(--gb-muted); }
+.gb-search-pager .gb-small-btn { min-height: 32px; font-size: 12px; }
+.gb-search-pager button:disabled { opacity: .45; cursor: default; }
 .gb-search-item { display: flex; flex-direction: column; gap: 2px; padding: 7px 8px; border: 0; border-radius: 7px; background: transparent; text-align: left; }
 .gb-search-item:hover { background: color-mix(in srgb, var(--gb-panel-2) 65%, transparent); }
-.gb-search-meta { color: var(--gb-faint); font-size: 8px; }
-.gb-search-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--gb-muted); font-size: 9px; }
+.gb-search-meta { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--gb-muted); font-size: 11px; }
+.gb-search-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--gb-text); font-size: 13px; line-height: 1.5; }
+.gb-search-results > .gb-search-item { flex-shrink: 0; min-height: 48px; }
 .gb-search-text mark { border-radius: 2px; background: color-mix(in srgb, var(--gb-signal) 32%, transparent); color: var(--gb-text); }
-.gb-search-empty { padding: 16px; color: var(--gb-faint); font-size: 9px; text-align: center; }
+.gb-search-empty { padding: 16px; color: var(--gb-muted); font-size: 12px; text-align: center; }
+.gb-search-empty button { margin-left: 8px; }
 .gb-command-list { display: flex; flex-direction: column; gap: 3px; padding: 4px; }
 .gb-command-head { display: flex; align-items: center; gap: 7px; padding: 6px 8px 8px; color: var(--gb-faint); font-size: 8px; letter-spacing: .08em; text-transform: uppercase; }
 .gb-command-head span { flex: 1; }
@@ -9787,7 +9827,7 @@ body:has(.gb-root) #hax-log { opacity: .18 !important; }
 .gb-command-item:hover { background: color-mix(in srgb, var(--gb-panel-2) 70%, transparent); border-color: var(--gb-line); transform: translateX(2px); }
 .gb-command-item > svg { color: var(--gb-signal); flex: none; }
 .gb-command-item > span { flex: 1; }
-.gb-search-hint { margin: 6px 8px 4px; color: var(--gb-faint); font-size: 8px; line-height: 1.6; }
+.gb-search-hint { margin: 6px 8px 4px; color: var(--gb-muted); font-size: 12px; line-height: 1.6; }
 .gb-search-item.is-memory { border-left: 2px solid color-mix(in srgb, var(--gb-signal) 55%, transparent); }
 .gb-search-item.is-thread { border-left: 2px solid color-mix(in srgb, var(--gb-accent) 55%, transparent); }
 .gb-chat-inner { max-width: 880px; margin: 0 auto; padding: 30px 38px 10px; }
@@ -10585,7 +10625,7 @@ body:has(.gb-root) #hax-log { opacity: .18 !important; }
               stack: String(error?.stack || '').slice(0, 4000),
               componentStack: String(info?.componentStack || '').slice(0, 4000),
               at: Date.now(),
-              version: '6.34.0',
+              version: '6.35.0',
             }
             try {
               localStorage.setItem('dsh-bot-last-error', JSON.stringify(payload))
@@ -10606,7 +10646,7 @@ body:has(.gb-root) #hax-log { opacity: .18 !important; }
                 message: String(error?.message || error || ''),
                 stack: String(error?.stack || ''),
                 at: new Date().toISOString(),
-                version: '6.34.0',
+                version: '6.35.0',
               },
               null,
               2,

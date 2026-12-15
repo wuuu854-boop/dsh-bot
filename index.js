@@ -7,7 +7,7 @@ import { createRequire } from 'node:module'
 import { fileURLToPath } from 'node:url'
 
 const PACKAGE_NAME = '@local/dsh-bot'
-const VERSION = '6.34.0'
+const VERSION = '6.35.0'
 const API_PREFIX = '/dsh-bot/api'
 const STATE_VERSION = 2
 const DEFAULT_BOT_ID = 'bot-default'
@@ -477,7 +477,6 @@ export function apply(ctx) {
           messages: Array.isArray(thread.messages)
             ? thread.messages
                 .filter((message) => message && typeof message.text === 'string' && message.text)
-                .slice(-MAX_GROUP_MESSAGES)
                 .map((message) => ({
                   id: typeof message.id === 'string' ? message.id : crypto.randomUUID(),
                   time: Number(message.time) || now(),
@@ -485,6 +484,8 @@ export function apply(ctx) {
                   botId: typeof message.botId === 'string' ? message.botId : null,
                   replyTo: typeof message.replyTo === 'string' ? message.replyTo : null,
                 }))
+                .sort((a, b) => a.time - b.time)
+                .slice(-MAX_GROUP_MESSAGES)
             : [],
           routineId: typeof thread.routineId === 'string' ? thread.routineId : null,
           skillId: typeof thread.skillId === 'string' ? thread.skillId : null,
@@ -3335,8 +3336,9 @@ export function apply(ctx) {
       replyTo: replyTo || null,
     }
     group.messages.push(message)
+    if (preserveTime) group.messages.sort((a, b) => a.time - b.time)
     if (group.messages.length > MAX_GROUP_MESSAGES) group.messages.splice(0, group.messages.length - MAX_GROUP_MESSAGES)
-    group.updatedAt = stamp
+    group.updatedAt = Math.max(group.updatedAt || 0, stamp)
     saveStateSoon()
     return message
   }
@@ -6221,15 +6223,17 @@ export function apply(ctx) {
       lastTurnReason: null,
       pending: 0,
     }
-    for (const message of Array.isArray(group.messages) ? group.messages.slice(-120) : []) {
+    const groupMessages = Array.isArray(group.messages) ? group.messages : []
+    const recent = groupMessages.slice(-120)
+    for (const message of recent) {
       items.push(publicGroupMessage(message, group))
     }
-    const groupMessages = Array.isArray(group.messages) ? group.messages : []
     const channelHistory = {
       total: groupMessages.length,
-      shown: Math.min(120, groupMessages.length),
-      oldestTime: groupMessages.length > 0 ? Number(groupMessages[Math.max(0, groupMessages.length - 120)].time) || 0 : 0,
-      hasMore: groupMessages.length > 120,
+      shown: recent.length,
+      oldestTime: Number(recent[0]?.time) || 0,
+      oldestId: recent[0]?.id || '',
+      hasMore: groupMessages.length > recent.length,
     }
     const persistentReplies = (group.messages || []).some((message) => message.botId)
     for (const child of children) {
@@ -6270,10 +6274,8 @@ export function apply(ctx) {
         approvals.push(publicApproval(rec.pendingApproval, rec))
       }
     }
-    items.sort(
-      (left, right) =>
-        (left.time || 0) - (right.time || 0) || String(left.id || '').localeCompare(String(right.id || '')),
-    )
+    // Stable sorting preserves the recorded order of messages in the same millisecond.
+    items.sort((left, right) => (left.time || 0) - (right.time || 0))
     streams.sort((left, right) => (right.updatedAt || 0) - (left.updatedAt || 0))
     const leader = state.bots.find((bot) => bot.id === (group.leaderId || (group.memberIds || [])[0])) || state.bots[0]
     return {
@@ -7144,7 +7146,9 @@ export function apply(ctx) {
         const threadIdParam = String(url.searchParams.get('threadId') || '')
         const scopeAll = !threadIdParam || url.searchParams.get('scope') === 'all'
         const query = String(url.searchParams.get('q') || '').trim()
-        const limit = Math.min(50, Math.max(1, Number(url.searchParams.get('limit')) || 30))
+        const limit = Math.min(50, Math.max(1, Math.floor(Number(url.searchParams.get('limit')) || 30)))
+        const offset = Math.max(0, Math.floor(Number(url.searchParams.get('offset')) || 0))
+        const compact = url.searchParams.get('compact') === '1'
         if (!query) {
           return json(res, 200, { ok: true, q: '', scope: scopeAll ? 'all' : 'thread', results: [], total: 0, unavailableThreads: 0 })
         }
@@ -7166,12 +7170,8 @@ export function apply(ctx) {
           if (thread.kind === 'group') {
             for (const message of Array.isArray(thread.messages) ? thread.messages : []) {
               if (!String(message.text || '').toLowerCase().includes(lower)) continue
-              matches.push({
-                ...publicGroupMessage(message, thread),
-                threadId: thread.id,
-                threadTitle: title,
-                threadKind: 'group',
-              })
+              // Defer quote lookups and text copying until we know the requested page.
+              matches.push({ time: message.time, group: thread, message, threadTitle: title })
             }
           } else {
             const bot = state.bots.find((item) => item.id === thread.botId)
@@ -7230,13 +7230,22 @@ export function apply(ctx) {
           }
         }
         const combined = [...memoryMatches, ...matches]
+        const results = combined.slice(offset, offset + limit).map((hit) => {
+          if (!hit.group) return hit
+          const row = publicGroupMessage(hit.message, hit.group)
+          if (compact) {
+            row.text = snippet(hit.message.text, query, 160)
+            delete row.quote
+          }
+          return { ...row, threadId: hit.group.id, threadTitle: hit.threadTitle, threadKind: 'group' }
+        })
         return json(res, 200, {
           ok: true,
           q: query,
           scope: scopeAll ? 'all' : 'thread',
           unavailableThreads,
           total: combined.length,
-          results: combined.slice(0, limit),
+          results,
         })
       }
 
@@ -7261,16 +7270,20 @@ export function apply(ctx) {
           return
         }
         const before = Number(url.searchParams.get('before')) || 0
-        const limit = Math.min(100, Math.max(1, Number(url.searchParams.get('limit')) || 40))
-        const all = (Array.isArray(thread.messages) ? thread.messages : [])
-          .filter((message) => !before || Number(message.time) < before)
-          .sort((left, right) => (Number(left.time) || 0) - (Number(right.time) || 0))
-        const page = all.slice(-limit)
+        const beforeId = url.searchParams.get('beforeId')
+        const limit = Math.min(100, Math.max(1, Math.floor(Number(url.searchParams.get('limit')) || 40)))
+        const all = thread.messages || []
+        // Backfilled messages can share a timestamp. Older clients and expired
+        // anchors retain the original strict time boundary.
+        const anchor = beforeId ? all.findIndex((m) => m.id === beforeId && m.time === before) : -1
+        const eligible = anchor >= 0 ? all.slice(0, anchor) : before ? all.filter((m) => m.time < before) : all
+        const page = eligible.slice(-limit)
         return json(res, 200, {
           ok: true,
           messages: page.map((message) => publicGroupMessage(message, thread)),
-          hasMore: all.length > page.length,
+          hasMore: eligible.length > page.length,
           nextBefore: page.length > 0 ? Number(page[0].time) || 0 : 0,
+          nextBeforeId: page[0]?.id || '',
         })
       }
 
@@ -7294,7 +7307,8 @@ export function apply(ctx) {
           if (message) added.push(message.id)
         }
         saveStateNow()
-        return json(res, 200, { ok: true, added })
+        const retained = new Set(group.messages.map((message) => message.id))
+        return json(res, 200, { ok: true, added: added.filter((id) => retained.has(id)) })
       }
 
       if (req.method === 'POST' && sub === '/routine/create') {

@@ -136,6 +136,66 @@ test('group recovery keeps the latest 300 messages and restores quoted text', as
   assert.deepEqual(context.messages.map((item) => item.id), ['message-1', 'message-2', 'message-3'])
 })
 
+test('paging from the group snapshot keeps messages with identical timestamps exactly once', async (t) => {
+  const group = {
+    kind: 'group', id: 'group', sessionId: '', memberIds: ['bot-default'],
+    messages: Array.from({ length: 166 }, (_, i) => ({
+      id: 'm-' + (200 - i), time: i < 3 ? 100 : 200, text: '记录 ' + i,
+    })),
+  }
+  const { request } = harness(t, [group])
+  const snapshot = await request('/state?thread=group')
+  assert.equal(snapshot.items.length, 120)
+  const ids = snapshot.items.map((item) => item.id)
+  let before = snapshot.channelHistory.oldestTime
+  let beforeId = snapshot.channelHistory.oldestId
+  let more = snapshot.channelHistory.hasMore
+  for (let page = 0; more && page < 5; page++) {
+    const data = await request('/channel/messages?' + new URLSearchParams({
+      threadId: 'group', limit: 40, before, beforeId,
+    }))
+    ids.unshift(...data.messages.map((item) => item.id))
+    before = data.nextBefore
+    beforeId = data.nextBeforeId
+    more = data.hasMore
+  }
+  assert.equal(ids.length, group.messages.length)
+  assert.deepEqual(ids, group.messages.map((item) => item.id))
+  const legacy = await request('/channel/messages?threadId=group&before=200')
+  assert.deepEqual(legacy.messages.map((item) => item.time), [100, 100, 100])
+  assert.equal(legacy.hasMore, false)
+  const expired = await request('/channel/messages?threadId=group&before=200&beforeId=gone')
+  assert.deepEqual(expired.messages, legacy.messages)
+})
+
+test('delayed group backfills retain the newest 300 in chronological order across a restart', async (t) => {
+  const group = {
+    kind: 'group', id: 'group', sessionId: '', memberIds: ['bot-default'], updatedAt: 950,
+    messages: Array.from({ length: 299 }, (_, i) => ({
+      id: 'm' + i, time: i * 2 + 100, text: '记录 ' + i,
+    })).reverse(),
+  }
+  const { request, state } = harness(t, [group])
+  const restored = await request('/state?thread=group')
+  assert.equal(restored.channelHistory.oldestId, 'm179')
+  const { added } = await request('/channel/backfill', {
+    threadId: group.id,
+    messages: [
+      { botId: 'bot-default', time: 101, text: '补录' },
+      { botId: 'bot-default', time: 50, text: '过期' },
+    ],
+  })
+  const saved = state().threads.find((item) => item.id === group.id)
+  assert.equal(saved.updatedAt, 950)
+  assert.equal(saved.messages.length, 300)
+  assert.deepEqual(saved.messages.slice(0, 3).map((m) => m.time), [100, 101, 102])
+  assert.deepEqual(added, [saved.messages[1].id])
+  assert.equal((await request('/state?thread=group')).channelHistory.oldestId, 'm179')
+  const exported = await request('/export?threadId=group')
+  assert.match(exported.markdown, /记录 0[\s\S]*补录[\s\S]*记录 1/)
+  assert.doesNotMatch(exported.markdown, /过期/)
+})
+
 test('read-only storage closes on both success and failure and coalesces concurrent reads', async (t) => {
   const openedHandles = [], closedHandles = []
   const storage = {
@@ -186,6 +246,34 @@ test('live search and export include messages outside the transcript window', as
   assert.doesNotMatch(JSON.stringify(middle), /reasoning|prompt|workspace|sessionId/)
   await request('/message/context?threadId=task&messageId=unknown', null, 404)
   assert.equal((await request('/export?threadId=task')).count, events.length)
+})
+
+test('search pages cover titles, long group posts and cold messages without repeating hits', async (t) => {
+  const group = {
+    kind: 'group', id: 'group', sessionId: '', title: '青山游记', memberIds: ['bot-default'],
+    messages: Array.from({ length: 48 }, (_, i) => ({
+      id: 'g' + i, time: 500 + i, text: '甲'.repeat(8000) + '青山' + i + '乙'.repeat(8000),
+    })),
+  }
+  const { request, opened, reads } = harness(t, [group, privateTask])
+  const path = '/search?scope=all&q=青山&compact=1&limit=40&offset='
+  const first = await request(path + '0')
+  const last = await request(path + '40')
+  assert.equal(first.total, 51)
+  assert.equal(first.results.length, 40)
+  assert.equal(last.results.length, 11)
+  assert.deepEqual([...first.results, ...last.results].map((r) => r.id), [
+    'thread-group', ...group.messages.map((m) => m.id).reverse(), '2', '0',
+  ])
+  assert.ok(first.results[1].text.length < 400)
+  assert.match(first.results[1].text, /青山47/)
+  assert.equal((await request(path + '100')).results.length, 0)
+  assert.deepEqual((await request(path + '-9')).results, first.results)
+  assert.deepEqual((await request(path + 'NaN')).results, first.results)
+  const original = await request('/search?threadId=group&q=青山&limit=1')
+  assert.equal(original.results[0].text, group.messages.at(-1).text)
+  assert.deepEqual(opened, [])
+  assert.deepEqual(reads, ['session-test'])
 })
 
 test('reset clears checkpoint and pins from the previous session', async (t) => {

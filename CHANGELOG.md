@@ -1,5 +1,11 @@
 # Changelog
 
+## 6.35.0 — 2026-12-15
+
+- Added search pagination, result counts and failed-page retry. The UI requests compact group snippets and fetches full context when needed.
+- Preserved the order of group messages that share a timestamp across pages. Delayed imports now keep the latest 300 messages in chronological order.
+- Added API and browser regressions for search, backfills and same-time page boundaries. Existing time-only history and full group search responses remain available.
+
 ## 6.34.0 — 2026-12-12
 
 - Added a cross-bot task overview, search and status filters, daily usage meter, and the session-free `overview` CLI command.

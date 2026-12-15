@@ -1,4 +1,10 @@
-# DSH Bot v6.34.0
+# DSH Bot v6.35.0
+
+## Search and group history
+
+Search across chats with Ctrl+K or in the current chat with Ctrl+F. Use the page controls to reach matches beyond the first 40 and retry failed pages. Group previews now contain a short excerpt. Open a result for the original message in context.
+
+Group history uses a message ID alongside its timestamp. This keeps messages with the same timestamp in recorded order across page boundaries. Backfilled posts are placed at their original times within the latest 300 messages.
 
 ## Task overview and reliability
 
@@ -167,4 +173,4 @@ No local server, clipboard bridge or browser extension is required.
 
 ## Install
 
-Download `dsh-bot-6.13.0.zip`, install it in DSH, then reload the plugin. The first install still creates only the Boss; specialists are added on demand.
+Download the versioned ZIP from [Releases](https://github.com/wuuu854-boop/dsh-bot/releases/latest), extract it and install the directory containing `package.json` in DSH. Reload the plugin. The first install creates only the Boss. Add specialists on demand.

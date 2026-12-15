@@ -70,8 +70,8 @@ CLI 已经覆盖常用路径：`node scripts/bot_cli.mjs ...`。
 | POST | `/channel/update` | `{threadId, name?, emoji?, memberIds?}` |
 | POST | `/channel/delete` | `{threadId}` |
 | POST | `/channel/backfill` | `{threadId, messages:[{botId, text, time}]}`（把漏掉的成员发言补进群） |
-| GET | `/channel/messages` | `?threadId=&before=&limit=`；群聊历史分页，返回 `messages/hasMore/nextBefore` |
-| GET | `/search` | `?threadId=&q=&limit=` 搜索当前会话。传 `scope=all` 搜索未归档会话及记忆，`unavailableThreads` 报告未能读取的会话数量。 |
+| GET | `/channel/messages` | `?threadId=&before=&beforeId=&limit=`。从快照的 `channelHistory.oldestTime` 和 `oldestId` 开始，将响应的 `nextBefore` 和 `nextBeforeId` 配对传回，直到 `hasMore=false`。仅传时间或锚点已过期时，只返回早于该时间的消息。 |
+| GET | `/search` | `?threadId=&q=&limit=&offset=` 搜索当前会话。用 `scope=all` 搜索未归档会话、标题及记忆。`limit` 默认 30，最多 50。`offset` 从 0 开始，`total` 为当前命中总数。`compact=1` 只返回群消息命中片段，全文见 `/message/context`。`unavailableThreads` 为读取失败的会话数。 |
 | GET | `/message/context` | `?threadId=&messageId=` 返回原消息和前后各至多两条对话。未找到返回 404。 |
 | GET | `/export` | `?threadId=` 导出当前会话的 `filename`、`markdown`、`count` 和 `truncated`，上限 20 万字符。 |
 | GET | `/pins` | 跨会话收藏/置顶列表，最多 100 条 |
