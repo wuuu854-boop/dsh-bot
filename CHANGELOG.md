@@ -1,5 +1,13 @@
 # Changelog
 
+## 6.37.0 — 2026-12-15
+
+- Redesigned the task rail, conversation view, composer, onboarding and Computer Use panel. Five illustrated themes retain their existing preference IDs.
+- Added draft-only starters, a keyboard-accessible theme picker and a task actions menu.
+- Sized the interface to the DSH panel. Confined attachment previews, drag and drop, paste handling and task shortcuts to the plugin.
+- Kept screen previews at their original aspect ratio. Release shared media when a tab closes, including streams returned after the picker outlives the panel.
+- Added offline browser tests for narrow slots, theme persistence, keyboard navigation, media cleanup and repeated mount and disposal.
+
 ## 6.36.0 — 2026-12-15
 
 - Added native DSH Computer Use to Bot tasks. The new Desktop panel shows the actual model, host route, pending user permissions and recent readbacks. It supports automatic, observation-only and off modes.

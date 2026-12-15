@@ -1,9 +1,9 @@
 {
   "name": "@local/dsh-bot",
-  "version": "6.36.0",
+  "version": "6.37.0",
   "private": true,
   "type": "module",
-  "description": "DSH Bot: a Grok-Bot-inspired local autonomous agent workbench for DeepSeek Harness, with multi-bot group chats, cross-bot dispatch and git-backed memory.",
+  "description": "A local workbench for DeepSeek Harness with bot teams, verified desktop actions and Git-backed memory.",
   "exports": {
     ".": "./index.js",
     "./client": "./client.js",
@@ -27,6 +27,7 @@
     "CHANGELOG.md",
     "LICENSE",
     "docs/*.svg",
+    "docs/ui/*.png",
     "docs/COMPETITIVE.md",
     "docs/COMPUTER_CONTROL.md",
     "docs/CREATIVE_STUDIO.md",

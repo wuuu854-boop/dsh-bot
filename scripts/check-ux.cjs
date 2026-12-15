@@ -7,9 +7,9 @@ const source = fs.readFileSync(path.join(root, 'client.js'), 'utf8')
 
 function rule(selector) {
   const escaped = selector.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
-  const match = new RegExp(`^${escaped}\\s*\\{([^}]*)\\}`, 'm').exec(source)
-  assert.ok(match, `${selector} must have a CSS rule`)
-  return match[1]
+  const matches = [...source.matchAll(new RegExp(`^${escaped}\\s*\\{([^}]*)\\}`, 'gm'))]
+  assert.ok(matches.length, `${selector} must have a CSS rule`)
+  return matches.map((match) => match[1]).join('\n')
 }
 
 assert.match(rule('.gb-chat-view'), /position:\s*relative/)
@@ -42,16 +42,23 @@ assert.match(source, /gb-deck-empty-hint/, 'deck empty hints must render')
 assert.match(source, /disabled: busy \|\| !dirty/, 'settings save must require a pending edit')
 assert.doesNotMatch(source, /max-width:\s*1020px/, 'rail breakpoint must use the 1100px value')
 
-const rail1100 = source.indexOf('@media (max-width: 1100px)')
+assert.match(rule('.gb-root'), /container:\s*gb-frame\s*\/\s*size/, 'measure the DSH slot')
+assert.match(rule('.gb-root'), /contain:\s*layout paint/, 'bound overlays to the slot')
+assert.match(rule('.gb-main'), /container:\s*gb-work\s*\/\s*inline-size/, 'measure chat separately')
+assert.doesNotMatch(source, /document\.documentElement\.dataset\.dshBotTheme|:root\[data-dsh-bot-theme|body:has\(\.gb-root\)/, 'themes must not write host styles')
+assert.doesNotMatch(source, /window\.innerWidth|window\.innerHeight/, 'the desktop shell also owns sidebars and title bars')
+assert.doesNotMatch(source, /createPortal\(dialog, document\.body\)/, 'attachment previews must stay in the plugin panel')
+
+const rail1100 = source.indexOf('@container gb-frame (max-width: 1100px)')
 assert.ok(rail1100 >= 0, '1100px rail breakpoint must exist')
 const mobileRail = source.slice(rail1100)
 assert.match(mobileRail, /\.gb-rail\s*\{[^}]*position:\s*fixed/)
 
-const deck1500 = source.indexOf('@media (max-width: 1500px)')
-const deck1280 = source.indexOf('@media (max-width: 1280px)')
+const deck1500 = source.indexOf('@container gb-frame (max-width: 1500px)')
+const deck1280 = source.indexOf('@container gb-frame (max-width: 1280px)')
 assert.ok(deck1500 >= 0 && deck1280 > deck1500, '1500px deck rules must precede 1280px overrides')
 
-const deck760 = source.indexOf('@media (max-width: 760px)')
+const deck760 = source.indexOf('@container gb-frame (max-width: 760px)')
 const mobileDeck = source.slice(deck760)
 assert.match(mobileDeck, /\.gb-deck-backdrop\s*\{[^}]*display:\s*block/)
 

@@ -77,6 +77,11 @@ await page.route('**/*', async (route) => {
   pages.add(api)
   const body = req.postDataJSON() || {}
   const json = (data, status = 200) => route.fulfill({ status, json: data })
+  if (api === '/computer') return json({ ok: true, ts: Date.now(), screen: { available: false } })
+  if (api === '/file' && url.searchParams.get('name') === 'sample.png') return route.fulfill({
+    contentType: 'image/svg+xml',
+    body: '<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="650"><rect width="1200" height="650" fill="#769acd"/></svg>',
+  })
   if (api === '/bootstrap') return json(snapshot('a'))
   if (api === '/state') return json(snapshot(url.searchParams.get('thread')))
   if (api === '/desktop/mode') {
@@ -159,14 +164,29 @@ try {
   await page.evaluate(() => {
     localStorage.setItem('dsh-bot-guide-v1', '1')
     localStorage.setItem('dshbot.autoOpened.v3', '1')
+    const cleanups = []
+    let root, Main
+    window.mountBot = () => {
+      root = window.ReactDOM.createRoot(document.querySelector('#root'))
+      root.render(window.React.createElement(Main))
+    }
+    window.unmountBot = () => root.unmount()
+    window.stopPlugin = () => {
+      window.unmountBot()
+      for (const dispose of cleanups.reverse()) dispose?.()
+    }
+    window.panelSelections = []
     window.__ModuleLoader__ = { load({ factory }) {
       const mod = factory((name) => ({ react: window.React, 'react-dom': window.ReactDOM })[name])
       mod.apply({
-        effect: (fn) => fn(), layout: { selectPanel() {} },
+        effect: (fn) => cleanups.push(fn()), layout: { selectPanel(id) { window.panelSelections.push(id) } },
         get: (name) => name === 'uiWorkspace' ? { openSession(id) { window.chosenSession = id } } : undefined,
         locale: { register() {}, bind: () => (key) => key, getLocale: () => ({ id: 'zh' }), subscribe() {} },
         slots: { inject: (_, fn) => fn(), register({ name }, Page) {
-          if (name === 'main') window.ReactDOM.createRoot(document.querySelector('#root')).render(window.React.createElement(Page))
+          if (name === 'main') {
+            Main = Page
+            window.mountBot()
+          }
         } },
       })
     } }
@@ -396,6 +416,217 @@ try {
   }
   assert.deepEqual(errors, [])
   console.log('PASS failure recovery, partial search, old-message context, 1060/600/390 px, zero page errors')
+
+  // Keep the outer viewport wide, as it is when DSH's own sidebars are open.
+  await page.setViewportSize({ width: 1720, height: 910 })
+  const host = await page.evaluate(() => {
+    const sibling = document.createElement('button')
+    sibling.id = 'host-control'
+    sibling.textContent = 'Host'
+    document.body.append(sibling)
+    return document.documentElement.getAttribute('data-dsh-bot-theme')
+  })
+  const panelWidth = async (width, height = 760) => {
+    await page.evaluate(([w, h]) => {
+      const pane = document.getElementById('root')
+      Object.assign(pane.style, { position: 'absolute', left: '96px', top: '44px', width: w + 'px', height: h + 'px',
+        display: 'flex', flexDirection: 'column', overflow: 'hidden' })
+    }, [width, height])
+    await page.waitForFunction(([w, h]) => {
+      const panel = document.querySelector('.gb-root')
+      return panel?.clientWidth === w && panel.clientHeight === h
+    }, [width, height])
+  }
+  const insidePanel = async (selectors) => {
+    const root = await find('.gb-root').boundingBox()
+    for (const selector of selectors) {
+      const box = await find(selector).first().boundingBox()
+      assert.ok(box && box.width > 0 && box.height > 0 && box.x >= root.x - 1 && box.y >= root.y - 1 &&
+        box.x + box.width <= root.x + root.width + 1 && box.y + box.height <= root.y + root.height + 1,
+        selector + ' escaped the DSH slot ' + JSON.stringify({ root, box }))
+    }
+  }
+  const themeButton = find('.gb-theme-trigger')
+  const themeIds = ['dark', 'warm', 'ink', 'aurora', 'ember']
+  const colors = new Set()
+  await panelWidth(1170)
+  await themeButton.click()
+  await page.keyboard.press('End')
+  assert.equal(await find('.gb-theme-option:focus').count(), 1)
+  await page.keyboard.press('Enter')
+  await find('.gb-root[data-theme=ember]').waitFor()
+  assert.equal(await find('.gb-theme-trigger:focus').count(), 1)
+  for (const [i, id] of themeIds.entries()) {
+    await themeButton.click()
+    await find('.gb-theme-option').nth(i).click()
+    await find('.gb-root[data-theme=' + id + ']').waitFor()
+    assert.equal(await page.evaluate(() => localStorage.getItem('dsh-bot-theme')), id)
+    assert.equal(await page.evaluate(() => document.documentElement.getAttribute('data-dsh-bot-theme')), host)
+    const result = await page.evaluate(() => {
+      const css = (q) => getComputedStyle(document.querySelector(q))
+      return { scheme: css('.gb-root').colorScheme, bg: css('.gb-main').backgroundColor,
+        surface: css('.gb-composer').backgroundColor, rail: css('.gb-rail').backgroundColor }
+    })
+    assert.equal(result.scheme, ['warm', 'ink'].includes(id) ? 'light' : 'dark')
+    assert.notEqual(result.bg, result.rail)
+    assert.notEqual(result.surface, result.bg)
+    colors.add(result.bg)
+    await insidePanel(['.gb-rail', '.gb-topbar', '.gb-chip', '.gb-send-btn', '.gb-composer-foot'])
+    await capture('theme-' + id)
+  }
+  assert.equal(colors.size, 5)
+  await themeButton.click()
+  await page.keyboard.press('Escape')
+  await find('.gb-theme-pop').waitFor({ state: 'detached' })
+  await find('.gb-more-trigger').click()
+  await insidePanel(['.gb-more-pop'])
+  await page.keyboard.press('Escape')
+  await find('.gb-more-pop').waitFor({ state: 'detached' })
+  await find('.gb-rail-toggle').click()
+  await find('.gb-rail').waitFor({ state: 'hidden' })
+  await find('.gb-rail-toggle').click()
+  await overview.waitFor()
+  await find('.gb-bot-current').click()
+  assert.equal(await find('.gb-bot-chip').count(), bots.length)
+  await find('.gb-bot-current').click()
+  console.log('PASS five distinct scoped themes, keyboard theme selection, toolbar and bot switcher')
+
+  const sentBeforeDraft = sends.length
+  await composer.fill('先确认再操作')
+  await find('.gb-chip').first().click()
+  assert.match(await composer.inputValue(), /^先确认再操作\n.*Computer Use/)
+  assert.equal(await find('.gb-input:focus').count(), 1)
+  assert.equal(sends.length, sentBeforeDraft)
+  await composer.fill('')
+  for (const [w, h] of [[1100, 640], [780, 570], [600, 610], [390, 680], [320, 560]]) {
+    await panelWidth(w, h)
+    await find('.gb-rail').waitFor({ state: 'hidden' })
+    await insidePanel(['.gb-theme-trigger', '.gb-chip', '.gb-desktop-toggle', '.gb-send-btn', '.gb-composer-foot'])
+    for (const selector of ['.gb-chat-scroll', '.gb-composer-row', '.gb-composer-foot']) {
+      assert.ok(await find(selector).evaluate((el) => el.scrollWidth <= el.clientWidth + 1), selector + ' too wide at ' + w)
+    }
+    await find('.gb-rail-toggle').click()
+    await insidePanel(['.gb-rail', '.gb-rail-backdrop'])
+    if (w === 390) {
+      await find('.gb-rail-close:focus').waitFor()
+      await page.keyboard.press('Shift+Tab')
+      assert.ok(await find('.gb-rail').evaluate((el) => el.contains(document.activeElement)))
+      await page.keyboard.press('Escape')
+      await find('.gb-rail-toggle:focus').waitFor()
+    } else await find('.gb-rail-close').click()
+    await openDesktop()
+    await insidePanel(['.gb-deck', '.gb-desktop-modes'])
+    if (w <= 760) {
+      await insidePanel(['.gb-deck-backdrop'])
+      await find('.gb-deck-close:focus').waitFor()
+      await page.keyboard.press('Escape')
+      await find('.gb-desktop-toggle:focus').waitFor()
+    } else await find('.gb-deck-close').click()
+  }
+  assert.equal(pages.has('/computer'), false)
+  console.log('PASS bounded 320–1100 px DSH slots, sidebars, draft-only starters and no screen access')
+
+
+  // The browser picker, media tracks and attachment content are all synthetic.
+  await page.evaluate(() => {
+    window.stopCount = 0
+    window.pickerCount = 0
+    Object.defineProperty(navigator, 'mediaDevices', {
+      configurable: true,
+      value: { getDisplayMedia() {
+        window.pickerCount++
+        return new Promise((resolve) => {
+          window.resolvePicker = () => {
+            const stream = new MediaStream()
+            const track = new EventTarget()
+            track.stop = () => window.stopCount++
+            stream.getTracks = stream.getVideoTracks = () => [track]
+            resolve(stream)
+          }
+        })
+      } },
+    })
+  })
+  await panelWidth(530, 680)
+  const computerTab = find('.gb-tab').filter({ hasText: /^电脑$/ })
+  const shareButton = find('.gb-screen-btn').filter({ hasText: '投屏' })
+  await openDesktop()
+  await computerTab.click()
+  await shareButton.click()
+  assert.equal(await shareButton.isDisabled(), true)
+  await find('.gb-deck-close').click()
+  await page.evaluate(() => window.resolvePicker())
+  await page.waitForFunction(() => window.stopCount === 1)
+  await openDesktop()
+  await computerTab.click()
+  await shareButton.click()
+  await page.evaluate(() => window.resolvePicker())
+  await find('.gb-screen video').waitFor()
+  await find('.gb-tab').filter({ hasText: '桌面操作' }).click()
+  await page.waitForFunction(() => window.stopCount === 2)
+  assert.equal(await page.evaluate(() => window.pickerCount), 2)
+  assert.equal(pages.has('/screenshot'), false)
+  await find('.gb-deck-close').click()
+  console.log('PASS simulated media tracks stop on tab switch and when the picker resolves after unmount')
+
+  messages.b = [{ kind: 'user', id: 'synthetic', seq: 1, time: Date.now(),
+    text: '界面测试\n附件：\n- [sample.png](<fixture/sample.png>)' }]
+  await find('.gb-attachment-main').first().click({ timeout: 5000 })
+  await find('.gb-attachment-lightbox img').waitFor()
+  await insidePanel(['.gb-attachment-lightbox', '.gb-attachment-lightbox-close', '.gb-attachment-lightbox img'])
+  assert.equal(await find('.gb-root .gb-attachment-lightbox').count(), 1)
+  await page.keyboard.press('Escape')
+  await find('.gb-attachment-lightbox').waitFor({ state: 'detached' })
+  await panelWidth(320, 560)
+  console.log('PASS attachment lightbox opens inside the slot and closes by keyboard')
+
+  // Host-owned shortcuts and input must stay in the host, including pasted files.
+  const outside = await page.evaluate(() => {
+    const control = document.getElementById('host-control')
+    control.focus()
+    const fire = (event) => control.dispatchEvent(event)
+    const file = new DataTransfer()
+    file.items.add(new File(['fixture'], 'outside.png', { type: 'image/png' }))
+    return [
+      fire(new ClipboardEvent('paste', { bubbles: true, cancelable: true, clipboardData: file })),
+      fire(new DragEvent('drop', { bubbles: true, cancelable: true, dataTransfer: file })),
+      ...['f', 'n', 'k'].map((key) => fire(new KeyboardEvent('keydown', { key, ctrlKey: true, bubbles: true, cancelable: true }))),
+    ]
+  })
+  assert.ok(outside.every(Boolean))
+  assert.equal(await find('.gb-search-overlay').count(), 0)
+  await page.evaluate(() => localStorage.removeItem('dsh-bot-guide-v1'))
+  for (let i = 0; i < 4; i++) {
+    await page.evaluate(() => window.unmountBot())
+    assert.equal(await find('.gb-root').count(), 0)
+    assert.equal(await page.evaluate(() => document.documentElement.getAttribute('data-dsh-bot-theme')), host)
+    await page.evaluate(() => window.mountBot())
+    await titleIs('整理本周')
+    await find('.gb-root[data-theme=ember]').waitFor()
+    assert.equal(await find('.gb-root').count(), 1)
+    assert.equal(await find('.gb-deck').count(), 0, 'auto-open uses the panel width')
+    if (!i) {
+      await find('.gb-guide').waitFor()
+      await insidePanel(['.gb-guide'])
+      await find('.gb-guide-foot .is-primary').click()
+      assert.equal(await find('.gb-guide-dot[aria-current=step]').innerText(), '2')
+      await page.keyboard.press('Escape')
+      await find('.gb-guide').waitFor({ state: 'detached' })
+    }
+    await composer.focus()
+    await page.keyboard.press('Control+Shift+c')
+    await find('.gb-deck').waitFor()
+    await find('.gb-deck-close').click()
+  }
+  await page.keyboard.press('Control+Shift+b')
+  assert.deepEqual(await page.evaluate(() => window.panelSelections), ['dsh-bot'])
+  await page.evaluate(() => window.stopPlugin())
+  await page.keyboard.press('Control+Shift+b')
+  assert.deepEqual(await page.evaluate(() => window.panelSelections), ['dsh-bot'])
+  assert.equal(await find('.gb-root').count(), 0)
+  assert.equal(await page.evaluate(() => localStorage.getItem('dsh-bot-last-error')), null)
+  assert.deepEqual(errors, [])
+  console.log('PASS host input isolation, first-use guide, four panel remounts and plugin disposal')
 } catch (error) {
   await capture('failure')
   console.error(errors, [...pages], (await find('body').innerText()).slice(0, 340))

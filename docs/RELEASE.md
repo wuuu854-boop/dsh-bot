@@ -1,4 +1,14 @@
-# DSH Bot v6.36.0
+# DSH Bot v6.37.0
+
+## Five themes and a responsive workspace
+
+Choose Orbit, Apricot, Sumi, Fjord or Canyon from the top-right color swatch. Existing selections are preserved. The task rail and tools now adapt to the space DSH gives the plugin, even with host sidebars open.
+
+Home suggestions append to the current draft. Check the target and send when ready. Open Computer Use in the composer to inspect the route, recent actions, readbacks and permission status. The separate Computer tab manages the local screen preview.
+
+See the [interface guide and screenshots](UI_DESIGN.md). Update only the plugin and restart DSH. This version adds no runtime dependency or model configuration step.
+
+## 6.36.0
 
 ## Native Computer Use
 
