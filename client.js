@@ -4648,6 +4648,7 @@ window.__ModuleLoader__.load({
     function Composer({
       value,
       onChange,
+      onInsert,
       onSend,
       onStop,
       running,
@@ -4696,8 +4697,7 @@ window.__ModuleLoader__.load({
         const match = /(^|\s)@([^\s@]*)$/.exec(String(value || ''))
         if (!match || !member) return
         const prefix = String(value || '').slice(0, match.index) + (match[1] || '')
-        onChange(`${prefix}@${member.name} `)
-        inputRef?.current?.focus()
+        onInsert(`${prefix}@${member.name} `)
       }
       const templates = [
         ...(desktop ? [{ title: 'templateDesktop', prompt: 'templateDesktopPrompt', icon: 'computer' }] : []),
@@ -4731,9 +4731,8 @@ window.__ModuleLoader__.load({
           text = text.replace(/scripts\/(?=(?:course|studio|edge|computer|ocr|sandbox|memory_search)\.py)/g, '')
           text = text.replace(/\b(course|studio|edge|computer|ocr|sandbox|memory_search)\.py\b/g, (name) => `"${paths.scripts}\\${name}"`)
         }
-        onChange(base ? `${base}\n${text}` : text)
+        onInsert(base ? `${base}\n${text}` : text)
         setTemplatesOpen(false)
-        requestAnimationFrame(() => inputRef?.current?.focus())
       }
       useEffect(() => {
         if (!templatesOpen) return undefined
@@ -7369,7 +7368,7 @@ window.__ModuleLoader__.load({
         setDrafts(next)
       }, [])
       const setDraft = useCallback((value) => {
-        editDraft(({ text }) => ({ text: typeof value === 'function' ? value(text) : value }))
+        return editDraft(({ text }) => ({ text: typeof value === 'function' ? value(text) : value }))
       }, [editDraft])
       const setQuoteTarget = useCallback((quote) => editDraft({ quote }), [editDraft])
       const setPending = useCallback((pending) => editDraft({ pending }), [editDraft])
@@ -7525,6 +7524,21 @@ window.__ModuleLoader__.load({
       })
       const [bootNonce, setBootNonce] = useState(0)
       const inputRef = useRef(null)
+      const insertedDraft = useRef(null)
+      const insertDraft = useCallback((value) => {
+        insertedDraft.current = setDraft(value)
+      }, [setDraft])
+      React.useLayoutEffect(() => {
+        // Target only the committed insertion. A keystroke or a task switch
+        // must never inherit a pending selection from a different draft.
+        const target = insertedDraft.current
+        insertedDraft.current = null
+        const field = inputRef.current
+        if (!target || target !== entry || !field) return
+        field.focus({ preventScroll: true })
+        field.setSelectionRange(field.value.length, field.value.length)
+        field.scrollTop = field.scrollHeight
+      }, [entry, threadId])
       const scrollRef = useRef(null)
       const stickRef = useRef(true)
       const jumpLockRef = useRef(false)
@@ -8122,12 +8136,11 @@ window.__ModuleLoader__.load({
       }, [refreshSnapshot, showToast, t])
 
       const insertMention = useCallback((name) => {
-        setDraft((previous) => {
+        insertDraft((previous) => {
           const base = previous && !previous.endsWith(' ') ? `${previous} ` : previous
           return `${base}@${name} `
         })
-        requestAnimationFrame(() => inputRef.current?.focus())
-      }, [setDraft])
+      }, [insertDraft])
 
       const saveBot = useCallback(
         async (data) => {
@@ -8859,8 +8872,7 @@ window.__ModuleLoader__.load({
               : null)
           : null
       const rephrase = () => {
-        setDraft(t('problemPrompt'))
-        requestAnimationFrame(() => inputRef.current?.focus())
+        insertDraft(t('problemPrompt'))
       }
       const copyProblem = async () => {
         const tried = [...items]
@@ -9212,10 +9224,7 @@ window.__ModuleLoader__.load({
                 empty ? h(Welcome, {
                   t, theme, desktop: Boolean(snap.desktop), onCreateTeam: addSpecialist,
                   showTeamCta: (snap.bots || []).length <= 1,
-                  onChoose: (prompt) => {
-                    setDraft((text) => text.trim() ? text.trimEnd() + '\n' + prompt : prompt)
-                    focusComposer()
-                  },
+                  onChoose: (prompt) => insertDraft((text) => text.trim() ? text.trimEnd() + '\n' + prompt : prompt),
                 }) : content,
                 !empty && running ? h('div', { className: 'gb-chat-spacer' }) : null,
               ),
@@ -9303,6 +9312,7 @@ window.__ModuleLoader__.load({
             key: threadId,
             value: draft,
             onChange: setDraft,
+            onInsert: insertDraft,
             onSend: send,
             onStop: stop,
             running,
@@ -9353,9 +9363,8 @@ window.__ModuleLoader__.load({
               tab: tab === 'desktop' && !snap.desktop ? 'activity' : tab,
               setTab,
               onAssert: () => {
-                setDraft((text) => /^[ \t]*(?:界面验收|UI check)[：:]/im.test(text) ? text : (text ? text.trimEnd() + '\n' : '') + t('desktopPrefix'))
+                insertDraft((text) => /^[ \t]*(?:界面验收|UI check)[：:]/im.test(text) ? text : (text ? text.trimEnd() + '\n' : '') + t('desktopPrefix'))
                 setRightOpen(false)
-                requestAnimationFrame(() => inputRef.current?.focus())
               },
               botId: snap.bot?.id,
               onOpenThread: openThread,

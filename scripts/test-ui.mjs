@@ -147,6 +147,15 @@ const capture = async (name) => {
 const threadButton = (name) => find('.gb-thread-main').filter({ hasText: name })
 const titleIs = (name) => find('.gb-topbar-name').filter({ hasText: name }).waitFor()
 const composer = find('textarea.gb-input')
+const typeAfterInsert = async (expected) => {
+  await find('textarea.gb-input:focus').waitFor()
+  const text = await composer.inputValue()
+  assert.match(text, expected)
+  assert.deepEqual(await composer.evaluate((el) => [el.selectionStart, el.selectionEnd]), [text.length, text.length])
+  await page.keyboard.type(' OK')
+  assert.equal(await composer.inputValue(), text + ' OK')
+}
+const placeCaretAtStart = () => composer.evaluate((el) => el.setSelectionRange(0, 0))
 const overview = find('.gb-overview-entry')
 const rows = find('.gb-overview-row')
 const filterBy = (word) => find('.gb-overview-filters button').filter({ hasText: word }).click()
@@ -218,8 +227,9 @@ try {
   await modes.first().click()
   await find('.gb-desktop-modes button:first-child[aria-pressed=true]').waitFor()
   await composer.fill('测试草稿')
+  await placeCaretAtStart()
   await find('.gb-desktop-assert').click()
-  assert.equal(await composer.inputValue(), '测试草稿\n界面验收：')
+  await typeAfterInsert(/^测试草稿\n界面验收：$/)
   assert.equal(sends.length, 0)
   assert.equal(pages.has('/computer'), false, 'viewing CUA counters must not open the legacy screen preview')
   nativeApproval = true
@@ -494,13 +504,18 @@ try {
 
   const sentBeforeDraft = sends.length
   await composer.fill('先确认再操作')
+  await placeCaretAtStart()
   await find('.gb-chip').first().click()
-  // The composer receives focus on the frame after React applies the draft.
-  await find('textarea.gb-input:focus').waitFor()
-  const suggestedDraft = await composer.inputValue()
-  assert.match(suggestedDraft, /^先确认再操作\n.*Computer Use/)
-  await page.keyboard.type(' OK')
-  assert.equal(await composer.inputValue(), suggestedDraft + ' OK')
+  await typeAfterInsert(/^先确认再操作\n.*Computer Use/)
+  await composer.fill('使用模板')
+  await placeCaretAtStart()
+  await find('.gb-template-toggle').click()
+  await find('.gb-template-item').first().click()
+  await typeAfterInsert(/^使用模板\n.+/)
+  // Normal typing in the middle of the draft must keep the browser's caret.
+  await placeCaretAtStart()
+  await page.keyboard.type('ab')
+  assert.match(await composer.inputValue(), /^ab使用模板/)
   assert.equal(sends.length, sentBeforeDraft)
   await composer.fill('')
   for (const [w, h] of [[1100, 640], [780, 570], [600, 610], [390, 680], [320, 560]]) {
