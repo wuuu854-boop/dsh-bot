@@ -1,6 +1,6 @@
 # DSH Bot 工作台外观与宿主适配
 
-6.37.0 · 2026-12-15
+[使用手册](README.md) · [桌面操作](COMPUTER_CONTROL.md)
 
 ## 主题
 

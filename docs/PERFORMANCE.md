@@ -44,7 +44,7 @@
 
 ### 复测
 
-在 Windows、Core i7-14650HX、Node 22.24.0 和 Chrome 159 上测得。用相同的 `scripts/bench-history.mjs` 分别测试两个干净版本。测试旧版时，先将新版的基准脚本复制到旧版副本的 `scripts` 目录。
+在 Windows、Core i7-14650HX、Node 22.24.0 和 Chrome 159 上测得。用相同的 `scripts/bench-history.mjs` 分别测试两个干净版本 [6.37.0](https://github.com/wuuu854-boop/dsh-bot/commit/b7b7f27c614156a82a2023041c831e756794f0a7) 和 [6.38.0](https://github.com/wuuu854-boop/dsh-bot/commit/e9afb48c4e9c9ce2fd3def9bf386d803adb5999d)。测试旧版时，先将新版的基准脚本复制到旧版副本的 `scripts` 目录。
 
 ```powershell
 node scripts/bench-history.mjs

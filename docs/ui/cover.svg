@@ -1,0 +1,61 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1120 256" width="1120" height="256" role="img" aria-labelledby="title desc">
+  <title id="title">DSH Bot</title>
+  <desc id="desc">DeepSeek Harness for Windows. A bot and two teammates above the moonlit lake of the Orbit theme.</desc>
+  <defs>
+    <linearGradient id="night" x2="1" y2=".25">
+      <stop stop-color="#101326"/><stop offset=".58" stop-color="#1a2045"/><stop offset="1" stop-color="#292b5e"/>
+    </linearGradient>
+    <radialGradient id="dawn">
+      <stop stop-color="#9cbdff"/><stop offset=".46" stop-color="#6365be" stop-opacity=".68"/><stop offset="1" stop-color="#4b4f98" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="lake" x2="0" y2="1">
+      <stop stop-color="#737fc7"/><stop offset="1" stop-color="#232547"/>
+    </linearGradient>
+    <linearGradient id="snow" x2=".25" y2="1">
+      <stop stop-color="#fff"/><stop offset=".65" stop-color="#d0deff"/><stop offset="1" stop-color="#94a5ec"/>
+    </linearGradient>
+    <linearGradient id="shade">
+      <stop stop-color="#101326"/><stop offset=".32" stop-color="#131730"/><stop offset=".64" stop-color="#161a34" stop-opacity="0"/>
+    </linearGradient>
+    <clipPath id="edge"><rect width="1120" height="256" rx="23"/></clipPath>
+    <path id="spark" d="M0-8Q1-1 7 0Q1 1 0 8Q-1 1-7 0Q-1-1 0-8" fill="#ebfaff"/>
+    <g id="bot" stroke-linecap="round">
+      <path d="M0-26L7-44" stroke="#dfe8ff" stroke-width="4"/>
+      <circle cx="7" cy="-45" r="5.2" fill="#83fff1"/>
+      <rect x="-48" y="-6" width="96" height="22" rx="10" fill="#9aaff7"/>
+      <path d="M-42 5C-42-45 42-45 42 5Q42 35 0 35T-42 5" fill="#889bdf"/>
+      <path d="M-42 2C-42-47 42-47 42 2Q42 29 0 29T-42 2" fill="url(#snow)"/>
+      <path d="M-28-16Q-19-26-3-27" fill="none" stroke="white" stroke-width="3"/>
+      <rect x="-34" y="-13" width="68" height="36" rx="18" fill="#111835"/>
+      <path d="M-29 3Q-26-10-13-9H10Q-11-7-29 9" fill="#35426b"/>
+      <path d="M-13 1V9M13 1V9" stroke="currentColor" stroke-width="7"/>
+    </g>
+  </defs>
+  <g clip-path="url(#edge)">
+    <rect width="1120" height="256" fill="url(#night)"/>
+    <ellipse cx="826" cy="195" rx="465" ry="252" fill="url(#dawn)"/>
+    <g fill="#c4d3ff">
+      <circle cx="526" cy="52" r="2"/><circle cx="581" cy="108" r="1.5"/><circle cx="616" cy="30" r="1.4"/>
+      <circle cx="675" cy="80" r="1.8"/><circle cx="769" cy="35" r="1.6"/><circle cx="907" cy="45" r="2"/>
+      <circle cx="949" cy="115" r="1.4"/><circle cx="1048" cy="53" r="1.2"/><circle cx="1080" cy="89" r="2"/>
+    </g>
+    <use href="#spark" x="721" y="45"/><use href="#spark" x="939" y="75"/><use href="#spark" x="1061" y="119"/>
+    <path d="M652 52l63-36m256 55 85-49" stroke="#cbdcff" opacity=".5"/>
+    <path d="M385 128l115 20 65-31 71 54 29-16 75 41 56 13 90-24 52-38 23 12 65-55 94 55v81H385" fill="#4e5891"/>
+    <path d="M969 152l57-48 47 28-25-5-11 5-10-12-13 17-8-4zM526 136l39-19 36 27-35-14-5 9-8-8z" fill="#96aadf"/>
+    <path d="M420 138l85 12 45-6 108 49 21-5 94 26h70l154-44 28 5 95-29v110H420" fill="#303968"/>
+    <path d="M490 208h630v48H490" fill="url(#lake)"/>
+    <path d="M707 211h232m-170 6h105m-142 5h105m-34 6h66m-97 8h60m-36 8h54" stroke="#acccff" stroke-width="2.5" opacity=".65"/>
+    <path d="M376 150l195 31 21 19 132 13-70 7 52 9-118 27H320zm744 20-137 32-56 11 88 4-46 6 151 27" fill="#191f40"/>
+    <rect width="1120" height="256" fill="url(#shade)"/>
+    <ellipse cx="823" cy="121" rx="201" ry="48" fill="none" stroke="#b1bafb" stroke-width="1.6" opacity=".7" transform="rotate(-10 823 121)"/>
+    <circle cx="747" cy="179" r="4" fill="#9effed"/><circle cx="878" cy="63" r="3" fill="#fffff0"/>
+    <use href="#bot" color="#ffbf88" transform="translate(655 138) rotate(12) scale(.69)"/>
+    <use href="#bot" color="#d4b8ff" transform="translate(992 91) rotate(10) scale(.6)"/>
+    <use href="#bot" color="#7dfff2" transform="translate(823 119) rotate(-9) scale(1.72)"/>
+    <g font-family="Segoe UI,Arial,sans-serif">
+      <text x="59" y="133" font-size="102" font-weight="700" letter-spacing="-4" fill="#f7f8ff">DSH Bot</text>
+      <text x="65" y="188" font-size="29" font-weight="500" fill="#c4cdf4">DeepSeek Harness <tspan fill="#83f4e9">/</tspan> Windows</text>
+    </g>
+  </g>
+</svg>
