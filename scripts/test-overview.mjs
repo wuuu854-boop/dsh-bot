@@ -69,6 +69,35 @@ test('overview collapses group members and avoids opening sessions or exposing m
   assert.deepEqual([saved.runs[1].inputTokens, saved.runs[1].outputTokens, saved.runs[1].reasoningTokens], [17,4,7])
 })
 
+test('overview and group quality reflect interrupted work, resets and review after restart', async (t) => {
+  const bots = [{ id: 'bot-default', name: 'Lead' }, { id: 'writer', name: 'Writer' }]
+  const threads = [
+    { id: 'room', kind: 'group', sessionId: '', memberIds: bots.map((bot) => bot.id) },
+    ...bots.map(({ id }) => ({ id, botId: id, sessionId: id, kind: 'member', channelId: 'room' })),
+    { id: 'prior', sessionId: 'prior', resetAt: 20 },
+    { id: 'review', sessionId: 'review' },
+  ]
+  const assignments = [{ id: 'a1', fromThreadId: 'writer', toThreadId: 'bot-default',
+    fromBotId: 'writer', toBotId: 'bot-default', prompt: 'test', status: 'running' }]
+  const runs = [
+    { threadId: 'writer', botId: 'writer', startedAt: 10, status: 'success', verification: { status: 'passed' } },
+    { threadId: 'bot-default', startedAt: 11, status: 'failed', verification: { status: 'needs_review' } },
+    { threadId: 'prior', startedAt: 12, status: 'failed' },
+    { threadId: 'review', startedAt: 13, status: 'success', desktop: { observations: 1 } },
+    { threadId: 'writer', botId: 'writer', startedAt: 14, status: 'running' },
+  ]
+  const { get } = boot(t, JSON.stringify({ threads, bots, runs, assignments }))
+  const overview = (await get('overview')).data
+  assert.deepEqual(Object.fromEntries(overview.threads.map((row) => [row.id, row.status])),
+    { room: 'aborted', prior: 'idle', review: 'review' })
+  const { channel, quality } = (await get('state?thread=room')).data
+  assert.deepEqual(channel.members.map((member) => member.running), [false, false])
+  assert.deepEqual(quality.recent.map((run) => run.status), ['aborted', 'failed', 'success'])
+  assert.deepEqual([quality.total, quality.success, quality.failed, quality.verified, quality.needsReview], [3, 1, 2, 1, 1])
+  assert.equal(quality.rate, 33)
+  assert.equal(quality.verifiedRate, 33)
+})
+
 for (const initial of ['{', undefined]) {
   test('unrecoverable state suspends writes and keeps memories (primary ' + (initial ? 'invalid' : 'missing') + ')', async (t) => {
     const { state, get, memory } = boot(t, initial, '{}')

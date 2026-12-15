@@ -31,6 +31,7 @@ function harness(t, threads, events = messages, storage) {
   fs.writeFileSync(stateFile, JSON.stringify({ threads, meeting: { enabled: false } }))
   const reads = []
   const opened = []
+  const listeners = new Map()
   const query = {
     async readSession(id) {
       reads.push(id)
@@ -42,14 +43,17 @@ function harness(t, threads, events = messages, storage) {
   apply({
     get: (key) => key === 'sessionQuery' ? query : key === 'sessionPersistence' ? storage : undefined,
     effect: () => {},
-    on: () => () => {},
+    on(event, handler) {
+      listeners.set(event, handler)
+      return () => listeners.delete(event)
+    },
     agents: {
       async resume({ resumeSessionId }) {
         opened.push(resumeSessionId)
         return {
           agent: {
-            status: 'idle', ctx: {},
-            session: { seq: events.length, snapshotEvents: (start, end) => events.slice(start, end) },
+            id: resumeSessionId, status: 'idle', ctx: {},
+            session: { get seq() { return events.length }, snapshotEvents: (start, end) => events.slice(start, end) },
           },
           dispose() {},
         }
@@ -75,7 +79,7 @@ function harness(t, threads, events = messages, storage) {
     assert.equal(status, expected, JSON.stringify(result).slice(0, 250))
     return result
   }
-  return { request, opened, reads, state: () => JSON.parse(fs.readFileSync(stateFile)) }
+  return { request, opened, reads, listeners, state: () => JSON.parse(fs.readFileSync(stateFile)) }
 }
 
 const privateTask = { id: 'task', sessionId: 'session-test', created: true }
@@ -95,6 +99,43 @@ test('private search, pin and export agree with live message IDs, including sequ
   assert.match(exported.markdown, /青山在何处[\s\S]*青山在江南/)
   assert.doesNotMatch(exported.markdown, /机密/)
   assert.deepEqual(reads, [])
+})
+
+test('both host event forms deliver streamed chunks only to the matching active agent', async (t) => {
+  const { request, listeners } = harness(t, [privateTask])
+  const snapshot = () => request('/state?thread=task')
+  await snapshot()
+  const agent = { id: privateTask.sessionId }
+  const stream = listeners.get('agent/assistant-stream')
+  stream({ agent, frame: { type: 'start' } })
+  const chunk = (type, text) => ({ frame: { type: 'chunk', chunk: { type, text } } })
+  stream({ id: 'other' }, chunk('text-delta', 'other task'))
+  stream({ agent, ...chunk('reasoning-delta', 'analysis') })
+  stream(agent, chunk('text-delta', 'reply'))
+  const live = await snapshot()
+  assert.equal(live.stream.text, 'reply')
+  assert.equal(live.stream.reasoning, 'analysis')
+  stream(agent, { frame: { type: 'end', outcome: { kind: 'abandoned' } } })
+  assert.equal((await snapshot()).stream, null)
+  listeners.get('agent/error')({ agent, error: new Error('fixture') })
+  assert.equal((await snapshot()).thread.error, 'fixture')
+  listeners.get('agent/disposed')({ agent })
+  assert.equal((await request('/health')).liveAgents, 0)
+})
+
+test('refining a query keeps Unicode snippet offsets and picks up new live messages', async (t) => {
+  const text = 'İ'.repeat(100) + '甲'.repeat(200) + '青山 17' + '乙'.repeat(250)
+  const events = [{ ...messages[0], data: { content: [{ type: 'text', text }] } }]
+  const { request } = harness(t, [privateTask], events)
+  const search = (q) => request('/search?threadId=task&q=' + encodeURIComponent(q))
+  assert.equal((await search('山')).total, 1)
+  const q = '青山 17'
+  const at = text.toLowerCase().indexOf(q)
+  assert.equal((await search(q)).results[0].text, text.slice(at - 160, at + q.length + 160))
+  await request('/state?thread=task')
+  assert.equal((await search(q)).total, 1)
+  events.push({ ...events[0], seq: 1, time: 101 })
+  assert.deepEqual((await search(q)).results.map((row) => row.seq), [1, 0])
 })
 
 test('unopened sessions use read-only history, report partial results, and skip hidden threads', async (t) => {
@@ -274,6 +315,66 @@ test('search pages cover titles, long group posts and cold messages without repe
   assert.equal(original.results[0].text, group.messages.at(-1).text)
   assert.deepEqual(opened, [])
   assert.deepEqual(reads, ['session-test'])
+})
+
+test('search keeps stable ties across scopes, page sizes and fresh memory edits', async (t) => {
+  const group = {
+    kind: 'group', id: 'g', sessionId: '', title: '青山', memberIds: ['bot-default'],
+    messages: [1, 2, 3].map((i) => ({ id: 'g' + i, time: 300, text: '青山' + i })),
+  }
+  const { request } = harness(t, [privateTask, group, { ...privateTask, id: 'other', sessionId: 'second' }])
+  const page = async (offset, limit) => (await request(`/search?q=青山&offset=${offset}&limit=${limit}`)).results
+    .map((item) => [item.threadId, item.id])
+  const expected = [
+    ['g', 'thread-g'], ['task', '2'], ['g', 'g1'], ['g', 'g2'], ['g', 'g3'],
+    ['other', '2'], ['task', '0'], ['other', '0'],
+  ]
+  assert.deepEqual([...await page(0, 3), ...await page(3, 2), ...await page(5, 10)], expected)
+  assert.deepEqual(await page(1, 3), expected.slice(1, 4))
+  assert.equal((await request('/search?threadId=g&q=青山2')).total, 1)
+  assert.deepEqual(await page(4, 2), expected.slice(4, 6))
+  const file = path.join(process.env.DSH_HOME, 'storages/dsh-bot/memory/bot-default/memory.md')
+  fs.mkdirSync(path.dirname(file), { recursive: true })
+  fs.writeFileSync(file, '青山常在')
+  assert.deepEqual(await page(6, 3), expected.slice(5, 8))
+  assert.equal((await request('/search?q=青山&limit=1')).results[0].kind, 'memory')
+})
+
+test('search and full quotes refresh after an interior backfill evicts the oldest row', async (t) => {
+  const group = {
+    kind: 'group', id: 'g', sessionId: '', memberIds: ['bot-default'],
+    messages: Array.from({ length: 300 }, (_, i) => ({
+      id: 'm' + i, time: 100 + 2 * i, text: '内容' + i, replyTo: i === 299 ? 'm0' : null,
+    })),
+  }
+  const { request } = harness(t, [group])
+  const search = '/search?threadId=g&q=内容&limit=2'
+  const before = await request(search)
+  assert.equal(before.results[0].quote.text, '内容0')
+  const { added } = await request('/channel/backfill', {
+    threadId: 'g', messages: [{ botId: 'bot-default', time: 697, text: '内容补录' }],
+  })
+  assert.deepEqual((await request(search + '&offset=2')).results.map((row) => row.id), ['m298', 'm297'])
+  const after = await request(search)
+  assert.equal(after.total, before.total)
+  assert.equal(after.results[0].quote, null)
+  assert.equal(after.results[1].id, added[0])
+  assert.equal('quote' in (await request(search + '&compact=1')).results[0], false)
+  assert.equal((await request('/search?threadId=g&q=内容0')).total, 0)
+})
+
+test('search refreshes its matches when a read-only history expires', async (t) => {
+  const events = messages.slice()
+  const { request, reads } = harness(t, [privateTask], events)
+  let clock = Date.now()
+  t.mock.method(Date, 'now', () => clock)
+  const url = '/search?threadId=task&q=青山&limit=1'
+  assert.equal((await request(url)).total, 2)
+  events.splice(0, 1)
+  clock += 60_001
+  assert.deepEqual((await request(url + '&offset=1')).results, [])
+  assert.equal((await request(url)).total, 1)
+  assert.equal(reads.length, 2)
 })
 
 test('reset clears checkpoint and pins from the previous session', async (t) => {

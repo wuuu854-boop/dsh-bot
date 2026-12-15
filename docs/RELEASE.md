@@ -1,4 +1,14 @@
-# DSH Bot v6.37.0
+# DSH Bot v6.38.0
+
+## Faster typing, history search and exports
+
+Draft edits reuse existing message and sidebar rows. Searches can continue from the last page while histories stay unchanged. Edits, backfills, new live messages and session refreshes invalidate the relevant results. Markdown exports retain their layout and length limit.
+
+Close DSH completely before replacing the plugin. Reopen it to load the update. Existing theme choices, desktop permissions, model configuration and stored conversations require no migration.
+
+See the [offline performance comparison](PERFORMANCE.md) for reproducible measurements and the [interface guide](UI_DESIGN.md) for the five themes.
+
+## 6.37.0
 
 ## Five themes and a responsive workspace
 

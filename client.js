@@ -3,6 +3,11 @@ window.__ModuleLoader__.load({
   factory(require) {
     const React = require('react')
     const h = React.createElement
+    // Element factories preserve the host's DOM structure without wrapper components.
+    const div = (className, ...children) => h('div', { className }, ...children)
+    const span = (className, ...children) => h('span', { className }, ...children)
+    const button = (props, ...children) => h('button', { type: 'button', ...props }, ...children)
+    const renderIcon = (name, size) => h(Icon, { name, size })
     const { useState, useEffect, useRef, useMemo, useCallback } = React
     const ReactDOM = (() => {
       try {
@@ -19,1549 +24,888 @@ window.__ModuleLoader__.load({
     const STORAGE_VOICE = 'dshbot.voice'
     const STORAGE_RAIL = 'dshbot.railPinned'
 
-    const COPY = {
-      zh: {
-        panel: 'DSH Bot',
-        tagline: '本地智能体 · 全权限',
-        moreActions: '更多任务操作',
-        online: '本机在线',
-        connecting: '连接中',
-        offline: '离线',
-        newTask: '新任务',
-        tasks: '任务',
-        overview: '任务总览',
-        overviewFind: '搜索任务、群聊或 Bot',
-        overviewAll: '全部',
-        overviewAction: '待处理',
-        overviewRunning: '运行中',
-        overviewArchived: '已归档',
-        overviewDrafts: '草稿',
-        overviewReset: '清除筛选',
-        overviewNone: '没有符合条件的任务',
-        overviewError: '任务总览刷新失败',
-        overviewDaily: '今日用量',
-        overviewResetTime: '本地时间零点重置',
-        overviewApproval: '待审批',
-        overviewQuestion: '待回答',
-        overviewResume: '可继续',
-        overviewFailed: '失败',
-        overviewAborted: '已中断',
-        overviewSuccess: '已完成',
-        overviewReview: '待复核',
-        overviewIdle: '空闲',
-        overviewDraft: '草稿',
-        overviewCurrent: '当前',
-        overviewOpen: '打开任务总览',
-        searchIncomplete: '有 {n} 个会话的正文暂时无法读取',
-        exportTruncated: '内容较长，已导出截断版本',
-        noTasks: '还没有任务',
-        welcomeTitle: '今天想完成什么？',
-        welcomeSub: '从下面选个起点，或在输入框中描述任务。',
-        welcomeTeamCta: '添加专家',
-        welcomeTeamHint: '让不同的 Bot 分工协作',
-        starterDesktop: '操作应用窗口',
-        starterSystem: '查看电脑状态',
-        starterFiles: '整理下载文件',
-        starterProject: '检查项目',
-        starterBackup: '备份文档',
-        previewDraft: '填入草稿',
-        guideOpen: '使用指引',
-        guideKicker: '新手上路',
-        guideTitle: '4 步认识 DSH Bot',
-        guideStep1Title: '一句话交代',
-        guideStep1Body: '不用学命令，直接把目标、范围、完成标准说清楚。',
-        guideStep1Bullet1: '说清“做到什么算完成”，比说步骤更有用。',
-        guideStep1Bullet2: '不确定时先说“先别动，给我方案”。',
-        guideStartTask: '新建第一个任务',
-        guideStep2Title: '专家按需添加',
-        guideStep2Body: '默认只有老大。需要课程、磁盘、软件等专家时再加，不用一次装一堆。',
-        guideStep2Bullet1: '每个专家有独立记忆、技能和工作区。',
-        guideStep2Bullet2: '也可以直接让老大判断该不该招人。',
-        guideAddSpecialist: '添加一个专家',
-        guideStep3Title: '常用入口',
-        guideStep3Body: '这些入口能省很多重复操作。',
-        guideStep3Bullet1: '模板：日报、复盘、智慧职教/刷课。',
-        guideStep3Bullet2: '记忆：长期偏好、固定流程、项目背景。',
-        guideStep3Bullet3: '语音在输入框右侧，主题在右上角三个点。',
-        guideStep4Title: '它怎么动电脑',
-        guideStep4Body: '在输入框下方打开“桌面操作”，检查当前模型、权限和窗口操作记录。',
-        guideStep4Bullet1: '原生工具先读窗口控件。遇到画布时，只取目标窗口图像。',
-        guideStep4Bullet2: '在 DSH 会话里决定应用授权。每次修改后复查原窗口。',
-        guideStep4Bullet3: '考试、监考、交卷页面不会自动作答。',
-        guideSkip: '以后再说',
-        guidePrev: '上一步',
-        guideNext: '下一步',
-        guideDone: '开始使用',
-        suggestion1: '列出当前占用资源最多的应用，并说明它们在做什么。',
-        suggestion2: '按文件类型整理下载文件夹，先列出分类方案，等我确认后再移动。',
-        suggestion3: '检查这个项目的依赖与测试，列出最值得优先修复的问题。',
-        suggestion4: '帮我写一个每天备份文档的脚本，先说明保存位置和恢复方法。',
-        inputPlaceholder: '描述任务，或拖入文件和截图…',
-        inputBusy: '它正在干活。输入可即时插话。',
-        attach: '添加附件',
-        pasteHint: '可直接粘贴截图',
-        dropHint: '松手添加文件 / 截图',
-        uploading: '正在上传',
-        uploadFailed: '附件上传失败',
-        uploadTooLarge: '附件不能超过 20MB',
-        removeAttachment: '移除附件',
-        dictate: '语音输入',
-        voiceStarted: 'Windows 听写已开启，说完再点一次麦克风结束',
-        voiceStopped: 'Windows 听写已关闭',
-        voiceStop: '结束语音输入',
-        voiceUnsupported: '当前环境不支持语音识别',
-        voiceFailed: '语音识别失败',
-        send: '发送',
-        sending: '发送中',
-        stop: '停止',
-        stopHint: '立即停止当前任务',
-        stopDone: '已停止',
-        stopping: '停止中…',
-        hint: 'Enter 发送 · Shift + Enter 换行',
-        difficulty: '任务难度',
-        difficultySimple: '简单',
-        difficultyStandard: '标准',
-        difficultyHard: '困难',
-        difficultySimpleHint: '直接给结果，少绕路',
-        difficultyStandardHint: '完整执行并验证',
-        difficultyHardHint: '深入分析，多一步核验',
-        localAccess: '本地电脑',
-        computer: '电脑',
-        desktop: '桌面操作',
-        desktopApp: '访问应用',
-        desktopInput: '使用全局键鼠',
-        desktopAskHint: '请到 DSH 确认应用名称和权限范围。拒绝或停止后，本轮不会自动重试。',
-        desktopInputHint: '系统键鼠可能影响你正在使用的窗口。请在 DSH 单独决定是否允许。',
-        desktopMode: '本任务的 CUA 模式',
-        desktop_auto: '自动',
-        desktop_inspect: '仅观察',
-        desktop_off: '关闭',
-        desktopHint_auto: '在 DSH 授权范围内操作。每次输入后，重新读取目标窗口。',
-        desktopHint_inspect: '只允许 CUA 读取窗口。选择应用时 DSH 可能将其启动。',
-        desktopHint_off: '禁止此任务调用原生 CUA。不改变文件和终端权限。',
-        desktopBusy: '任务运行时不能切换模式。',
-        desktopBlocked: '全局键鼠已禁用',
-        desktopAsk: '全局键鼠由 DSH 管理',
-        desktopSkill: '官方技能可用',
-        desktopSkillMissing: '未检测到官方技能',
-        desktopModelHint: '请确认当前提供方支持图像和 Computer Use。',
-        desktop_ptc: 'PTC',
-        desktop_direct: '原生工具',
-        desktop_program: '独立程序',
-        desktop_disabled: '未开启',
-        desktop_unavailable: '工具未就绪',
-        desktop_legacy: '旧版宿主',
-        desktopEnable: '请在 DSH 的内置插件中开启“自动电脑操作”，然后新建任务。',
-        desktopCheck: '检查 DSH 的系统支持、原生辅助程序和当前智能体预设。',
-        desktopHistory: '桌面操作记录',
-        desktopPrevious: '上轮桌面操作',
-        desktopPrefix: '界面验收：',
-        desktopExisting: '操作前就有这段文字，请核对结果',
-        desktopError: '有操作失败，请核对当前窗口',
-        desktopClosed: '原窗口已关闭，请核对操作结果',
-        desktopBlockedAction: '有操作被拦截，请核对实际结果',
-        desktopLive: '已复查 {checked}/{total}',
-        desktopSystem: '全局输入 {n} 次',
-        desktopEmpty: '还没有桌面操作。打开此面板不会截图。',
-        desktopCount: '观察',
-        desktopActions: '操作',
-        desktopRechecked: '已复查',
-        desktopImages: '窗口截图 {n} 次',
-        desktopFailures: '失败 {n}',
-        desktopDenials: '拦截 {n}',
-        desktopMatched: '验收文字已命中',
-        desktopMissing: '没有读到验收文字',
-        desktopPending: '还有 {n} 次操作待复查',
-        desktopNotRead: '等待目标窗口回读',
-        desktopNoChange: '回读后界面未变，请核对结果',
-        desktopReadback: '已复查窗口，请核对实际结果',
-        desktopAssert: '添加界面验收',
-        desktopAssertHint: '在草稿中填写预期出现的文字，Bot 会核对目标窗口的控件树。',
-        desktopPrivacy: '此面板只保留操作类型和状态。控件文字与窗口图像可能发给当前模型，请先收起敏感内容。',
-        desktopStatus_running: '进行中',
-        desktopStatus_dispatched: '已派发',
-        desktopStatus_observed: '已读取',
-        desktopStatus_rechecked: '已复查',
-        desktopStatus_unchanged: '无变化',
-        desktopStatus_failed: '失败',
-        desktopStatus_blocked: '拦截',
-        desktopStatus_done: '已完成',
-        desktopStatus_unknown: '未知',
-        templateDesktop: '操作应用窗口',
-        templateDesktopPrompt: '用 DSH 原生 Computer Use 在 <应用> 的 <窗口> 里完成 <操作>。先核对窗口，再操作并复查结果，不对外发送。\n界面验收：',
-        activity: '活动',
-        memory: '记忆',
-        localComputer: '工具面板',
-        live: '实时',
-        screenUnavailable: '屏幕源未连接',
-        screenHint: '选择要在此处预览的屏幕或窗口。',
-        shareFailed: '无法启动预览，请检查当前环境的投屏支持和权限。',
-        sharingScreen: '正在投屏',
-        connectScreen: '浏览器投屏',
-        disconnectScreen: '断开投屏',
-        screenLocalOnly: '画面只在本机显示',
-        cpu: 'CPU',
-        memoryLabel: '内存',
-        disk: '磁盘',
-        apps: '正在运行的窗口',
-        noApps: '没有可见窗口',
-        workspace: '工作目录',
-        copied: '已复制',
-        copy: '复制',
-        speak: '朗读',
-        stopSpeak: '停止朗读',
-        reasoning: '思考',
-        reasoningHide: '收起思考',
-        stalledHint: '90 秒没有新进展，可能卡在授权或等待中。',
-        stalledWait: '继续等',
-        waitingForInput: '等你确认后继续',
-        waitingForInputHint: 'AI 已暂停，不会继续执行',
-        working: '正在操作电脑',
-        workingOn: '正在',
-        thinking: '正在思考下一步',
-        queued: '已插话',
-        stopped: '已停止',
-        error: '出错',
-        retry: '重试',
-        reset: '重建会话',
-        resetConfirm: '重建会话会丢失当前上下文，但保留历史任务。继续？',
-        delete: '删除任务',
-        deleteConfirm: '删除这个任务？会话记录仍保留在 DSH 历史中。',
-        untitled: '新任务',
-        justNow: '刚刚',
-        minutesAgo: '{n} 分钟前',
-        hoursAgo: '{n} 小时前',
-        daysAgo: '{n} 天前',
-        ranSteps: '执行了 {n} 步',
-        noActivity: '还没有动作',
-        noActivityHint: '工具调用、命令输出和证据会按时间显示在这里。',
-        team: '团队',
-        teamTitle: '团队',
-        teamRosterTitle: '团队名册',
-        teamRosterHint: '老大负责派活和验收；成员在各自会话里执行。',
-        teamAssignmentsTitle: '最近派活',
-        teamNoAssignments: '还没有派活记录',
-        teamFilterAll: '全部',
-        teamFilterRunning: '进行中',
-        teamFilterSuccess: '完成',
-        teamFilterFailed: '失败',
-        teamLoadMore: '加载更多',
-        teamLead: '老大',
-        teamMember: '队员',
-        teamNoRoster: '还没有团队成员',
-        meetingTitle: '每日晨会',
-        meetingHint: '当天第一次打开 DSH 时，全员在 ☀️ 晨会群总结最近工作，老大出纪要。',
-        meetingEnabled: '自动晨会',
-        meetingWeekdaysOnly: '频率',
-        meetingEveryDay: '每天',
-        meetingWorkdays: '只在工作日',
-        meetingOnlyWhenWork: '触发条件',
-        meetingAlways: '每天都开',
-        meetingWhenWork: '只在有工作时开',
-        meetingRunNow: '立即开晨会',
-        meetingLastMinutes: '上次晨会纪要',
-        meetingNoMinutes: '还没有晨会纪要。',
-        openMeetingGroup: '打开晨会群',
-        meetingHistory: '历史纪要',
-        meetingChars: '{n} 字',
-        meetingExport: '导出纪要',
-        meetingExported: '纪要已导出',
-        meetingSearch: '搜索日期或内容',
-        meetingNoMatch: '没有匹配的纪要',
-        meetingSaved: '晨会设置已保存',
-        meetingRunStarted: '晨会已开始，稍后看群',
-        meetingFailed: '晨会操作失败',
-        loadEarlier: '加载更早',
-        noMoreHistory: '没有更早的消息了',
-        replyYou: '你',
-        replay: '回放',
-        replayTitle: '对话回放',
-        replayEmpty: '这个任务还没有可回放的消息。',
-        replayBot: 'Bot',
-        replayPlay: '播放',
-        replayPause: '暂停',
-        replayStep: '回放进度',
-        problemTitle: '这次没做成',
-        problemUnknown: '执行中断了，但还没有拿到明确原因。',
-        problemTried: '已经尝试',
-        problemRetry: '重试一次',
-        problemRephrase: '换个办法',
-        problemCopy: '复制诊断',
-        problemCopyDone: '诊断已复制',
-        copyFailed: '复制失败',
-        problemDetails: '技术细节',
-        problemPrompt: '刚才的任务没有完成。请先用中文说明卡在哪一步、可能原因，再换一种更简单的方法继续；不要重复失败的命令。',
-        modelMissing: '还没有可用模型',
-        technicalDetails: '技术细节（可选）',
-        intentWebRead: '读取网页内容',
-        intentWebOpen: '打开网页',
-        intentWebClick: '点击网页控件',
-        intentWebType: '填写网页表单',
-        intentDisk: '检查磁盘空间',
-        intentProcess: '查看运行中的程序',
-        intentFile: '浏览文件',
-        intentWait: '等待任务继续',
-        intentCommand: '执行一条本机操作',
-        intentImage: '查看屏幕画面',
-        intentDelegate: '把任务派给',
-        intentHire: '招聘新专家',
-        intentSearch: '搜索',
-        updateAvailable: '发现新版本 v{version}',
-        updateHint: '下载新版安装包，重启 DSH 后生效。',
-        updateDownload: '下载新版本',
-        updateLater: '稍后提醒',
-        theme: '界面主题',
-        themeDark: '星港',
-        themeWarm: '杏日',
-        themeInk: '远山',
-        themeAurora: '极夜',
-        themeEmber: '赤峡',
-        themeDarkHint: '夜幕蓝与月光紫',
-        themeWarmHint: '暖白与杏橙',
-        themeInkHint: '素纸与松墨',
-        themeMistHint: '深海青与薄荷绿',
-        themeClayHint: '岩灰与珊瑚红',
-        modelMissingHint: '请先在 DSH 设置里接入 API 并选择默认模型，再发任务。',
-        modelRetry: '重新检测',
-        modelConnected: '模型已连接',
-        quoteJump: '跳到原消息',
-        quote: '引用',
-        pinMessage: '置顶',
-        unpinMessage: '取消置顶',
-        pinnedMessage: '置顶消息',
-        pinSaved: '已置顶',
-        unpinSaved: '已取消置顶',
-        pinnedList: '置顶列表',
-        pinnedClearAll: '全部取消置顶',
-        searchTitle: '搜索消息',
-        searchPlaceholder: '搜索会话、记忆，或输入命令…',
-        searchEmpty: '没有匹配的消息或记忆',
-        searchFailed: '搜索失败',
-        previousPage: '上一页',
-        nextPage: '下一页',
-        searchRange: '第 {start}–{end} 条，共 {total} 条',
-        searchHint: 'Ctrl K 打开命令中心；输入关键词搜索全部会话与记忆',
-        commandTitle: '命令中心',
-        historyContext: '历史消息',
-        searchScopeThread: '本会话',
-        searchScopeAll: '全部会话',
-        exportThread: '导出会话',
-        exported: '会话已导出',
-        exportFailed: '导出失败',
-        pinsTitle: '收藏夹',
-        pinsEmpty: '还没有收藏或置顶消息',
-        pinsRemove: '移除收藏',
-        rename: '重命名',
-        renameHint: '双击重命名',
-        renamed: '标题已更新',
-        pin: '置顶',
-        unpin: '取消置顶',
-        archive: '归档',
-        unarchive: '取消归档',
-        showArchived: '显示已归档（{n}）',
-        hideArchived: '隐藏已归档',
-        archived: '已归档',
-        unarchived: '已取消归档',
-        teamHint: '主 Bot 派生的子代理会出现在这里，并行干活。',
-        teamEmpty: '没有子代理在跑。',
-        qualityTitle: '质量',
-        runs: '轮次',
-        success: '成功',
-        failed: '失败',
-        successRate: '成功率',
-        verified: '已验收',
-        needsReview: '待人工',
-        verifiedRate: '验收率',
-        verdictPassed: '通过',
-        verdictReview: '待验',
-        verdictFailed: '未过',
-        notify: '通知',
-        notifyTitle: 'QQ 通知',
-        notifyHint: '只在任务完成、失败或中断时通过 QQ 提醒你；中间步骤、看门狗和自动继续不重复发。SMTP 用 QQ 邮箱授权码；桌面模式需要 QQ 已登录。',
-        notifyEnabled: '启用通知',
-        notifyOn: '开',
-        notifyOff: '关',
-        notifyRemoteControl: '允许 QQ 远程命令',
-        notifyRemoteHint: '只读取「联系人」当前聊天窗口；支持 /tasks、/use N、/status、/stop、/continue、/retry（也可用 /任务、/切换 N、/状态、/停止、/继续、/重试）。',
-        notifySuccessMode: '通知范围',
-        notifySuccessAll: '完成和中断都发',
-        notifySuccessFailures: '只发中断/失败',
-        notifyQuietStart: '免打扰开始',
-        notifyQuietEnd: '免打扰结束',
-        notifyInterval: '最小发送间隔（秒）',
-        budgetTitle: '运行预算',
-        budgetHint: '单任务超过任一上限会自动写 checkpoint 并停止，避免无人值守时跑飞。',
-        budgetPreset: '预算档位',
-        budgetEconomy: '经济（80k token）',
-        budgetStandard: '标准（200k token）',
-        budgetDeep: '深度（400k token）',
-        budgetCustom: '自定义',
-        budgetUsage: '本线程累计 {used} token · 单任务上限 {max}',
-        budgetRunUsage: '当前任务 {used} / {max} token',
-        budgetDailyUsage: '今日累计 {used} / {max} token',
-        budgetRunIdle: '当前没有运行中的任务',
-        budgetMinutes: '最长分钟',
-        budgetTools: '最多工具调用',
-        budgetTokens: '单任务 token 上限',
-        budgetDailyTokens: '每日 token 上限',
-        budgetDailyHint: '每日累计超过上限会硬停止；默认 2,000,000。',
-        notifyMethod: '发送方式',
-        notifySmtp: 'QQ 邮箱 SMTP',
-        notifyDesktop: 'QQ 桌面版',
-        notifyEmail: 'QQ 邮箱',
-        notifyAuth: 'SMTP 授权码',
-        notifyTo: '收件 QQ 邮箱',
-        notifyContact: 'QQ 联系人 / 群',
-        notifySave: '保存',
-        notifyTest: '发送测试',
-        notifySaved: '通知设置已保存',
-        settingsSaved: '设置已保存',
-        settingsSaveFailed: '保存失败',
-        budgetSaveFailed: '通知已保存，但预算保存失败',
-        settingsLoadFailed: '设置读取失败',
-        settingsRetry: '重新读取',
-        notifyTested: '测试消息已发送',
-        notifyFailed: '通知失败',
-        notifyStatus: '通知状态',
-        notifyNoSend: '还没有发送过',
-        lastSent: '上次发送',
-        safetyTitle: '安全 / 撤销',
-        safetyEmpty: '还没有破坏性操作快照。',
-        snapshotFiles: '个路径',
-        undoSnapshot: '撤销',
-        restored: '已恢复',
-        undoing: '撤销中',
-        undoDone: '已撤销快照',
-        undoFailed: '撤销失败',
-        steps: '步',
-        noRuns: '还没有任务记录。',
-        noRunsHint: '任务开始运行后，这里会显示最近结果和验收状态。',
-        checkpointTitle: '上次任务中断，可从断点继续',
-        checkpointHint: '会带上目标、最后动作和错误，不再从头重做。',
-        resume: '从断点继续',
-        resuming: '恢复中',
-        resumed: '已从断点继续',
-        skills: '技能',
-        skillTitle: '技能库',
-        skillHint: '需要复用时，在任务卡里手动存为技能；不会再把一次性提示词自动塞进技能库。',
-        skillEmpty: '还没有技能。完成任务后在任务卡里点“存为技能”即可。',
-        skillAuto: '自动',
-        skillUses: '用过',
-        skillSuccessRate: '成功率',
-        params: '参数',
-        skillRun: '运行',
-        skillDelete: '删除',
-        skillSaveCurrent: '保存当前任务为技能',
-        skillSaved: '已保存为技能',
-        skillSaveFailed: '保存技能失败',
-        skillRunning: '已按技能开始新任务',
-        skillRunFailed: '运行技能失败',
-        skillDeleted: '技能已删除',
-        bots: 'Bot',
-        newBot: '新建 Bot',
-        editBot: 'Bot 设置',
-        manageBots: '管理 Bot',
-        botName: '名字',
-        botEmoji: '头像',
-        botTagline: '一句话定位',
-        botPersona: '额外设定',
-        botPersonaHint: '只对这个 Bot 生效：角色、语气、专长和边界。',
-        botPersonaPlaceholder: '例如：你擅长网页检索，先找证据再下结论。',
-        botPreset: 'Agent Preset',
-        botPresetAuto: '跟随默认',
-        botModel: '模型',
-        botModelAuto: '跟随默认',
-        botWorkspace: '工作目录',
-        botWorkspaceHint: '留空使用全局工作目录；必须是绝对路径。',
-        botPrivilege: '权限模式',
-        botPrivilegeStandard: '标准（文件沙箱）',
-        botPrivilegeAdmin: '完全权限 + 管理员',
-        adminAckLabel: '我理解管理员操作会直接执行，并允许该 Bot 使用管理员权限',
-        adminConfirmRequired: '勾选管理员权限确认后才能保存',
-        botPrivilegeHint: '完全权限会关闭 DSH 文件沙箱，并允许 bot 用 admin_exec.py 提权执行管理员命令。只对你信任的 Bot 开启。',
-        botAutonomy: '任务模式',
-        botAutonomyInteractive: '交互（必要时可拍板）',
-        botAutonomyUnattended: '无人值守（不打断，按模型判断）',
-        botAutonomyHint: '无人值守模式会禁用 bot_ask，不允许用问句结束；信息不足时按最合理假设继续，最多自动接管 8 次。适合你不在电脑前时使用。',
-        botMemoryHint: '每个 Bot 有独立的长期记忆。',
-        botDelete: '删除 Bot',
-        botDeleteConfirm: '删除这个 Bot 及其任务和例程？DSH 历史会话仍会保留。',
-        botDefault: '默认',
-        botSave: '保存',
-        botSaving: '保存中',
-        botCreated: 'Bot 已创建',
-        botUpdated: 'Bot 已更新',
-        privilegeLiveFailed: '权限已保存，但当前会话切换失败',
-        botDeleted: 'Bot 已删除',
-        botNamePlaceholder: '例如：侦察员',
-        botNameRequired: '请填写 Bot 名字',
-        botTaglinePlaceholder: '例如：网页与资料检索',
-        botWorkspacePlaceholder: 'D:\\projects',
-        catalogFailed: '目录读取失败，可手动填写模型',
-        routines: '例程',
-        routineTitle: '例程',
-        routineHint: '把重复的事交给时间。DSH 开着时，例程会自动运行。',
-        routineEmpty: '还没有例程。',
-        routineEmptyHint: '选一个模板开始，时间和内容之后都能改。',
-        routinePresetDailyTitle: '每日工作摘要',
-        routinePresetDailyPrompt: '每天汇总今天完成的任务、失败的任务和明天要注意的事，控制在 5 条以内。',
-        routinePresetWeeklyTitle: '每周文件盘点',
-        routinePresetWeeklyPrompt: '盘点本周工作区新增和修改的文件，列出重要变化和需要清理的临时文件。',
-        routinePresetHourlyTitle: '每小时任务巡检',
-        routinePresetHourlyPrompt: '检查当前运行中和最近失败的任务；没有异常就只回复一句“正常”。',
-        routineNew: '新建例程',
-        routineEdit: '编辑例程',
-        routineName: '名称',
-        routinePrompt: '每次执行什么',
-        routinePromptPlaceholder: '例如：扫描工作区变化，给我一句话摘要。',
-        routineSchedule: '运行计划',
-        routineDaily: '每天',
-        routineWeekly: '每周',
-        routineEvery: '每隔',
-        routineCron: 'Cron',
-        routineCronUnsupported: '暂不支持',
-        routineTime: '时间',
-        routineWeekdays: '星期',
-        routineInterval: '间隔',
-        routineMinutes: '分钟',
-        routineHours: '小时',
-        routineExpression: 'Cron 表达式',
-        routineEnabled: '运行中',
-        routinePaused: '已暂停',
-        routineRun: '立即运行',
-        routineDelete: '删除例程',
-        routineDeleteConfirm: '删除这个例程？已经跑过的任务会保留。',
-        routineCreate: '创建',
-        routineSave: '保存',
-        routineSaveRun: '保存并运行',
-        routineSaved: '例程已保存',
-        routineDeleted: '例程已删除',
-        routineRunning: '已开始',
-        routineNext: '下次',
-        routineNoSchedule: '未排期',
-        routineError: '例程操作失败',
-        routineNameRequired: '请填写名称',
-        routinePromptRequired: '请填写执行内容',
-        routineEveryHint: '至少 1 分钟',
-        dailyAt: '每天 {time}',
-        weeklyAt: '每周 {days} {time}',
-        everyMinutes: '每 {n} 分钟',
-        everyHours: '每 {n} 小时',
-        cronAt: 'Cron {expression}',
-        lastRun: '上次 {when}',
-        neverRun: '还没跑过',
-        weekday1: '一',
-        weekday2: '二',
-        weekday3: '三',
-        weekday4: '四',
-        weekday5: '五',
-        weekday6: '六',
-        weekday7: '日',
-        botCount: '{n} 个 Bot',
-        taskRoutine: '例行',
-        memoryTitle: '长期记忆',
-        memoryHint: 'DSH 会把这页内容带进每次任务。写下你的偏好、项目背景和常用流程。',
-        saveMemory: '保存记忆',
-        memorySaved: '记忆已保存',
-        memoryEmpty: '还没有记忆。',
-        stats: '本次任务',
-        turns: '轮次',
-        tools: '工具',
-        tokens: 'Tokens',
-        elapsed: '耗时',
-        model: '模型',
-        loading: '正在连接本机…',
-        backendDown: '后端未就绪',
-        backendHint: '请确认插件已启用，然后刷新页面。',
-        reload: '重试',
-        offlineBanner: '与 DSH Bot 的连接断开了。',
-        stopHint: '停止当前任务',
-        taskRunning: '执行中',
-        taskIdle: '待命',
-        openComputer: '电脑',
-        closeComputer: '收起',
-        memorySaveFailed: '保存失败',
-        memoryLoadFailed: '记忆读取失败',
-        memoryRetry: '重新读取',
-        sendFailed: '发送失败',
-        uploadLimit: '每条消息最多 8 个附件',
-        newTaskFailed: '新建任务失败',
-        resetFailed: '重建失败',
-        notifTitle: 'DSH 回来了',
-        notifBody: '任务已完成，回来看看。',
-        connectFailed: '无法获取屏幕',
-        scrollBottom: '回到最新',
-        contextWindow: '上下文',
-        memoryPath: '记忆文件',
-        copiedPath: '路径已复制',
-        sessionLabel: 'SESSION',
-        localLabel: 'LOCAL',
-        refresh: '刷新',
-        lastUpdated: '更新于',
-        voiceOn: '语音开',
-        voiceOff: '语音关',
-        runLog: '动作日志',
-        currentTool: '当前工具',
-        diskFree: '可用',
-        appCount: '{n} 个窗口',
-        botStatus: '本机代理',
-        taskMenu: '任务菜单',
-        confirm: '确认',
-        cancel: '取消',
-        discardChanges: '有未保存的修改，确定关闭？',
-        close: '关闭',
-        open: '打开',
-        collapse: '收起',
-        expand: '展开',
-        noPreview: '暂无预览',
-        clickRefresh: '点击刷新',
-        noScreen: '未连接',
-        voice: '语音',
-        fullAccess: '本机权限',
-        adminMode: '管理员权限',
-        adminModeHint: '该 Bot 有管理员权限，系统级操作会直接执行；可在 Bot 编辑里改回标准权限。',
-        system: '系统',
-        host: '主机',
-        user: '用户',
-        modelAuto: '自动',
-        threadEmpty: '这个任务还没有消息。',
-        steerHint: '发送将即时插入当前步骤',
-        queueHint: '发送将排到下一轮',
-        waitingFirst: '等待你的第一句话',
-        botOnline: '在线',
-        modelLabel: '模型',
-        apiError: '请求失败',
-        sessionReset: '会话已重建',
-        menu: '菜单',
-        sendHint: 'Ctrl / Cmd + Enter 也可发送',
-        template: '模板',
-        templateTitle: '任务模板',
-        templateHomework: '网页作业',
-        templateHomeworkPrompt: '打开作业页面 <粘贴作业 URL>。先核对页面和题目，逐题给出解题思路和建议答案。在授权范围内填写练习并检查结果。提交前让我确认，遇到考试和监考页面停止。',
-        templateRead: '网页速读',
-        templateReadPrompt: '阅读 <URL> 的正文，优先读取页面文字或窗口控件。输出 5 条要点、关键数据和原文出处。不要截图。',
-        templateCleanup: '磁盘清理',
-        templateCleanupPrompt: '只盘点 C 盘和 E 盘的空间、缓存、旧备份、回收站和重复文件，输出可清理清单与预计释放空间；不要删除任何文件，等我确认。',
-        templateReview: '今日复盘',
-        templateReviewPrompt: '汇总最近 24 小时团队各 Bot 的运行记录：完成了什么、失败/中断了什么、下一步建议。不要重新执行任务。',
-        templateResearch: '深度调研',
-        templateResearchPrompt: '对 <主题> 做一次深度调研：先列 3 个关键问题，用 web_search 找至少 4 个独立来源，交叉验证并标注冲突；把带链接、日期和结论的报告写到 report/research-<日期>.md，最后给出 5 条可执行建议。不要编造来源。',
-        templateWorkbench: '隔离工作台',
-        templateWorkbenchPrompt: '用 python scripts/sandbox.py status 检查本机隔离方式；用 create --name <任务名> [--copy <路径>] 建一个工作台，open --name <任务名> 打开。之后的实验只在工作台里做，结束报告 workspace/profile 路径和改动，不要动日常浏览器资料。',
-        templateOcr: '看图 / OCR',
-        templateOcrPrompt: '从 <应用> 的 <窗口> 提取文字。先读控件，仍有缺失时只读取这个窗口的图像，保留标题、数字和原有顺序，标记看不清的部分。只读，不修改。',
-        templateCheckup: '电脑体检',
-        templateCheckupPrompt: '只读检查本机的剩余磁盘空间、内存、CPU 和启动项。汇总指标并给出建议，不截图、不改设置、不删除文件。',
-        templatePpt: '做 PPT',
-        templatePptPrompt: '为 <主题> 做一份真正可用的 PPT：先确认受众、页数、风格（midnight/warm/mono/aurora/ember），然后用 python scripts/studio.py ppt --out <路径.pptx> --spec <spec.json> 生成；spec 至少包含 title、subtitle、theme、slides（bullets/stats/quote/section）。生成后只检查页数和文件存在，不要检查 XML/字体/形状几何，不要寻找 LibreOffice；通过就立即汇报路径和每页要点。',
-        templateDoc: '写文档',
-        templateDocPrompt: '把 <主题/素材> 写成 docx：先整理 Markdown（标题、段落、表格、列表），再用 python scripts/studio.py doc --out <路径.docx> --markdown <文件.md> 生成；检查标题、表格和段落，给我文件路径和 3 条修改建议。',
-        templateSheet: '做表格',
-        templateSheetPrompt: '把 <数据/CSV> 做成带样式的 xlsx：先整理 CSV 或 JSON，再用 python scripts/studio.py sheet --out <路径.xlsx> --csv <文件.csv> --title <标题> 生成；检查行数、表头、数字格式和图表，给我文件路径与数据摘要。',
-        templateGame: '做小游戏',
-        templateGamePrompt: '做一个可直接玩的单文件 HTML 小游戏：用 python scripts/studio.py game --out <路径.html> --kind snake|memory|runner --title <标题> 生成；然后打开检查，给我玩法、操作键和文件路径。需要更多关卡/美术/音效时在生成物上继续迭代。',
-        templateMusic: '做音乐',
-        templateMusicPrompt: '生成一段 <风格：lofi/upbeat/ambient> 的本地音乐：用 python scripts/studio.py music --out <路径.wav> --style <风格> --seconds <秒数> 生成 wav + mid；给出时长、BPM、文件路径。说明这是本地合成，不是云端模型；需要重新编曲就改参数重生成。',
-        templateVocational: '智慧职教 / 刷课',
-        templateVocationalPrompt: '打开智慧职教课程页 <粘贴 URL>，区分已完成和待学习内容。按顺序查看课程资料和视频，记录进度，练习题给出解析。页面没有变化时先核对状态，遇到登录、考试、监考或交卷时停止。',
-        attachment: '附件',
-        attachmentCopy: '复制路径',
-        attachmentCopied: '已复制',
-        attachmentPreview: '预览图片',
-        attachmentPrev: '上一张',
-        attachmentNext: '下一张',
-        attachmentDownload: '下载',
-        zoomIn: '放大',
-        zoomOut: '缩小',
-        zoomReset: '重置缩放',
-        attachmentImages: '图片',
-        attachmentPdfs: 'PDF',
-        attachmentSheets: '表格',
-        attachmentCodeFiles: '代码',
-        attachmentFiles: '文件',
-        imageRefreshed: '画面已刷新',
-        context: '上下文',
-        thinkingDone: '思考完成',
-        questionKicker: '需要你拍板',
-        questionTitle: 'DSH 在等你回答',
-        questionSubmit: '提交回答',
-        questionSkip: '跳过',
-        questionOther: '其他 / 自定义',
-        questionMulti: '可多选',
-        questionHint: '回答后它会继续。',
-        questionSubmitting: '提交中',
-        approvalKicker: '需要授权',
-        approvalTitle: 'AI 正在等你授权',
-        approvalAllow: '允许一次',
-        approvalDeny: '拒绝',
-        approvalReason: '原因',
-        approvalHint: 'AI 已暂停，不会继续执行；这次决定只影响当前调用。',
-        approvalNativeKicker: 'DSH 原生授权',
-        approvalNativeTitle: 'DSH 正在等你授权',
-        approvalNativeHint: '授权弹窗在 DSH 主界面左侧会话里，Bot 不能代点。请回到 DSH 处理，或先停止任务。',
-        approvalNativeOpen: '回到 DSH 处理',
-        approvalNativeManual: '请点左上角「新会话」返回 DSH 处理授权，不要刷新页面。',
-        stoppedByUser: '你停止了这一轮',
-        retryHint: '让 DSH 继续',
-        offlineHint: '后台没有响应，正在重试…',
-        memoryPlaceholder: '例如：\n- 我在 Windows 上工作，常用 PowerShell\n- 项目都在 D:\\projects\n- 回答默认用中文，少客套',
-        memoryHistory: '版本历史',
-        memoryHistoryHint: '每次保存都会提交一次 Git 版本，可查看差异并回滚。',
-        memoryHistoryEmpty: '还没有提交记录。保存一次就会生成。',
-        memoryDiff: '差异',
-        memoryRestore: '恢复这一版',
-        memoryRestored: '已恢复到所选版本',
-        memoryNoGit: '本机没有 Git，记忆仍可保存，但不会有历史。',
-        memoryDirty: '有未提交修改',
-        tool_bash: '运行命令',
-        tool_read: '读取文件',
-        tool_write: '写入文件',
-        tool_edit: '修改文件',
-        tool_glob: '扫描文件',
-        tool_grep: '搜索内容',
-        tool_web_search: '联网搜索',
-        tool_web_fetch: '抓取网页',
-        tool_subagent: '派出子代理',
-        tool_workflow: '编排工作流',
-        tool_present: '交付文件',
-        tool_todo_write: '更新计划',
-        tool_create_goal: '设定目标',
-        tool_update_goal: '推进目标',
-        tool_ask_user_question: '询问你',
-        tool_bot_ask: '等你决定',
-        tool_skill: '加载技能',
-        tool_read_image: '查看图片',
-        tool_job_output: '读取后台任务',
-        tool_job_list: '查看后台任务',
-        tool_send_message: '联系子代理',
-        tool_terminal_open: '打开终端',
-        tool_terminal_read: '读取终端',
-        tool_run_code: '执行代码',
-        tool_exit_plan_mode: '退出计划模式',
-        tool_cordis_inspect_query: '检查运行时',
-        tool_schedule_create: '创建定时任务',
-        tool_default: '执行工具',
-        group: '群聊',
-        groups: '群聊',
-        newGroup: '新建群聊',
-        editGroup: '群聊设置',
-        groupName: '群名称',
-        groupNamePlaceholder: '例如：增长复盘、网站上线',
-        groupMembers: '成员（至少 2 位）',
-        groupCreate: '建群',
-        groupSave: '保存',
-        groupSaving: '保存中',
-        groupDelete: '删除群聊',
-        groupDeleteConfirm: '删除这个群聊？成员各自的会话历史会一起移除。',
-        groupMinMembers: '至少选 2 位成员',
-        groupHint: '不 @ 时按下面的消息路由；@ 名字只发给他。',
-        groupRouting: '消息路由',
-        groupRoutingAll: '全员：不 @ 时所有成员都回复',
-        groupRoutingLeader: '群主：不 @ 时先由群主处理，可派活',
-        groupRoutingHint: '群主模式更安静；需要全员讨论时使用 @all。',
-        groupMembersCount: '{n} 位成员',
-        groupMentionAll: '全员',
-        groupEmpty: '群里还没有消息',
-        groupWelcome: '发一句话，@ 谁谁答。',
-        groupCreated: '群聊已创建',
-        groupUpdated: '群聊已更新',
-        groupDeleted: '群聊已删除',
-        speaker: '成员',
-        atMember: '@ 成员',
-        tool_bot_dispatch: '派活给成员',
-        role: '团队角色',
-        roleMember: '队员',
-        roleLead: '老大（可给队员派活）',
-        roleHint: '老大只跟你对话，把任务派给队员；队员在各自会话里执行，结果自动回到老大。',
-        botEffort: '思考强度',
-        botEffortAuto: '跟随默认',
-        botEffortHint: '跟随默认会使用 DSH 当前选择。指定模型对新会话生效。思考强度默认老大 max，队员 high。',
-        teamTemplate: '添加专家',
-        teamTemplateConfirm: '建立/刷新团队模板？会创建或补全「老大 / 磁盘清理 / 大学事务」三个 Bot，不会覆盖你改过的设定。',
-        teamTemplateDone: '团队已就绪：直接和老大对话就行',
-        teamTemplateFailed: '建立团队失败',
-        assignmentTo: '已派给',
-        assignmentRunning: '进行中',
-        assignmentDone: '已完成',
-        assignmentFailed: '失败',
-        assignmentAborted: '已中断',
-        assignmentSummary: '结果',
-        assignmentStats: '{steps} 步 · {duration} · {tokens}',
-        assignmentRetried: '已重新派活，回执会回到这里',
-        assignmentRetryCount: '第 {n} 次重试',
-        hireMember: '新成员',
-      },
-      en: {
-        panel: 'DSH Bot',
-        tagline: 'LOCAL AGENT · FULL ACCESS',
-        moreActions: 'More task actions',
-        online: 'Connected',
-        connecting: 'CONNECTING',
-        offline: 'Offline',
-        newTask: 'New task',
-        tasks: 'Tasks',
-        overview: 'Task overview',
-        overviewFind: 'Search tasks, groups or bots',
-        overviewAll: 'All',
-        overviewAction: 'Needs attention',
-        overviewRunning: 'Running',
-        overviewArchived: 'Archived',
-        overviewDrafts: 'Drafts',
-        overviewReset: 'Clear filters',
-        overviewNone: 'No matching tasks',
-        overviewError: 'Unable to refresh tasks',
-        overviewDaily: 'Today',
-        overviewResetTime: 'Resets at local midnight',
-        overviewApproval: 'Approval',
-        overviewQuestion: 'Question',
-        overviewResume: 'Resumable',
-        overviewFailed: 'Failed',
-        overviewAborted: 'Interrupted',
-        overviewSuccess: 'Completed',
-        overviewReview: 'Review',
-        overviewIdle: 'Idle',
-        overviewDraft: 'Draft',
-        overviewCurrent: 'Current',
-        overviewOpen: 'Open task overview',
-        searchIncomplete: 'Message history unavailable for {n} chats',
-        exportTruncated: 'Long conversation exported with truncation',
-        noTasks: 'No tasks yet',
-        welcomeTitle: 'What’s on your mind?',
-        welcomeSub: 'Choose a starting point or describe a task below.',
-        welcomeTeamCta: 'Add a specialist',
-        welcomeTeamHint: 'Share tasks between bots',
-        starterDesktop: 'Control an app',
-        starterSystem: 'Check this computer',
-        starterFiles: 'Organize downloads',
-        starterProject: 'Review a project',
-        starterBackup: 'Back up documents',
-        previewDraft: 'Add to draft',
-        guideOpen: 'Guide',
-        guideKicker: 'GETTING STARTED',
-        guideTitle: 'Meet DSH Bot in 4 steps',
-        guideStep1Title: 'Just describe the job',
-        guideStep1Body: 'No commands to learn. State the goal, scope and what “done” means.',
-        guideStep1Bullet1: 'Say what counts as finished, not every step.',
-        guideStep1Bullet2: 'When unsure, ask for a plan before changes.',
-        guideStartTask: 'Create my first task',
-        guideStep2Title: 'Add specialists on demand',
-        guideStep2Body: 'You start with the Boss only. Add course, disk or software experts when needed.',
-        guideStep2Bullet1: 'Each specialist has its own memory, skills and workspace.',
-        guideStep2Bullet2: 'Or let the Boss decide whether hiring is worthwhile.',
-        guideAddSpecialist: 'Add a specialist',
-        guideStep3Title: 'Everyday entries',
-        guideStep3Body: 'These save repeated setup work.',
-        guideStep3Bullet1: 'Templates: daily report, review, vocational course runner.',
-        guideStep3Bullet2: 'Memory: long-term preferences, routines and project context.',
-        guideStep3Bullet3: 'Voice sits by the composer; themes sit under the top-right menu.',
-        guideStep4Title: 'How it drives the computer',
-        guideStep4Body: 'Open Desktop under the composer to check the model, permissions and recent actions.',
-        guideStep4Bullet1: 'Read the target controls first. For a canvas, use only that window image.',
-        guideStep4Bullet2: 'Decide app access in the DSH session. Recheck the same window after each change.',
-        guideStep4Bullet3: 'Exam and proctored pages are never auto-answered.',
-        guideSkip: 'Later',
-        guidePrev: 'Back',
-        guideNext: 'Next',
-        guideDone: 'Start using it',
-        suggestion1: 'List the busiest apps on this computer and explain what they are doing.',
-        suggestion2: 'Group my downloads by file type. Show a plan and wait for confirmation before moving files.',
-        suggestion3: 'Review dependencies and tests in this project and prioritize the issues to fix.',
-        suggestion4: 'Write a daily document backup script. Explain where backups go and how to restore them.',
-        inputPlaceholder: 'Describe a task or drop files and images…',
-        inputBusy: 'It is working. Type to steer it mid-step.',
-        attach: 'Attach files',
-        pasteHint: 'Paste a screenshot directly',
-        dropHint: 'Drop files / screenshots here',
-        uploading: 'Uploading',
-        uploadFailed: 'Upload failed',
-        uploadTooLarge: 'Attachments must be under 20MB',
-        removeAttachment: 'Remove attachment',
-        dictate: 'Voice input',
-        voiceStarted: 'Windows voice typing is on; click the mic again to stop',
-        voiceStopped: 'Windows voice typing is off',
-        voiceStop: 'Stop voice input',
-        voiceUnsupported: 'Speech recognition is unavailable here',
-        voiceFailed: 'Speech recognition failed',
-        send: 'Send',
-        sending: 'Sending',
-        stop: 'Stop',
-        stopHint: 'Stop the running task immediately',
-        stopDone: 'Stopped',
-        stopping: 'Stopping…',
-        hint: 'Enter to send · Shift + Enter for a new line',
-        difficulty: 'Task difficulty',
-        difficultySimple: 'Simple',
-        difficultyStandard: 'Standard',
-        difficultyHard: 'Hard',
-        difficultySimpleHint: 'Give the result with minimal detours',
-        difficultyStandardHint: 'Execute fully and verify',
-        difficultyHardHint: 'Deeper analysis with extra checks',
-        localAccess: 'Local computer',
-        computer: 'Computer',
-        desktop: 'Computer Use',
-        desktopApp: 'App access',
-        desktopInput: 'System input',
-        desktopAskHint: 'Check the app and scope in DSH. A denied or stopped operation will not be replayed automatically.',
-        desktopInputHint: 'System input can affect other windows. Decide separately in DSH.',
-        desktopMode: 'CUA mode for this task',
-        desktop_auto: 'Auto',
-        desktop_inspect: 'Inspect',
-        desktop_off: 'Off',
-        desktopHint_auto: 'Use DSH app permissions. Read the target window again after each action.',
-        desktopHint_inspect: 'CUA input is blocked. Selecting an app may launch it.',
-        desktopHint_off: 'Native CUA is blocked here. File and shell permissions stay unchanged.',
-        desktopBusy: 'Stop or finish the task before switching modes.',
-        desktopBlocked: 'System input blocked',
-        desktopAsk: 'System input managed by DSH',
-        desktopSkill: 'Host skill available',
-        desktopSkillMissing: 'Host skill not detected',
-        desktopModelHint: 'Check that your provider supports images and Computer Use.',
-        desktop_ptc: 'PTC',
-        desktop_direct: 'Native tool',
-        desktop_program: 'CUA program',
-        desktop_disabled: 'Disabled',
-        desktop_unavailable: 'Unavailable',
-        desktop_legacy: 'Legacy host',
-        desktopEnable: 'Enable Computer Use under DSH built-in plugins, then start a new task.',
-        desktopCheck: 'Check the OS, DSH native helper and current agent preset.',
-        desktopHistory: 'Desktop activity',
-        desktopPrevious: 'Previous desktop activity',
-        desktopPrefix: 'UI check: ',
-        desktopExisting: 'The text was already visible. Check the result.',
-        desktopError: 'An action failed. Check the window.',
-        desktopClosed: 'The original window closed. Check the result.',
-        desktopBlockedAction: 'An action was blocked. Check the result.',
-        desktopLive: 'Checked {checked}/{total}',
-        desktopSystem: 'System input {n}',
-        desktopEmpty: 'No actions yet. Opening this panel does not capture the screen.',
-        desktopCount: 'Reads',
-        desktopActions: 'Actions',
-        desktopRechecked: 'Rechecked',
-        desktopImages: 'Window captures {n}',
-        desktopFailures: 'Failed {n}',
-        desktopDenials: 'Blocked {n}',
-        desktopMatched: 'Expected text found',
-        desktopMissing: 'Expected text missing',
-        desktopPending: '{n} actions awaiting a new observation',
-        desktopNotRead: 'Awaiting the target window',
-        desktopNoChange: 'No visible change. Check the result.',
-        desktopReadback: 'Window rechecked. Review the result.',
-        desktopAssert: 'Add a UI check',
-        desktopAssertHint: 'Enter expected text in the draft. Bot checks the target accessibility tree.',
-        desktopPrivacy: 'This panel keeps action types and status. The model may receive window text and images. Hide sensitive content first.',
-        desktopStatus_running: 'Running',
-        desktopStatus_dispatched: 'Dispatched',
-        desktopStatus_observed: 'Observed',
-        desktopStatus_rechecked: 'Rechecked',
-        desktopStatus_unchanged: 'Unchanged',
-        desktopStatus_failed: 'Failed',
-        desktopStatus_blocked: 'Blocked',
-        desktopStatus_done: 'Done',
-        desktopStatus_unknown: 'Unknown',
-        templateDesktop: 'Use an app window',
-        templateDesktopPrompt: 'Use native DSH Computer Use in <app> and <window> to <task>. Check the target and read back the result. Do not send anything externally.\nUI check: ',
-        activity: 'Activity',
-        memory: 'Memory',
-        localComputer: 'Tools',
-        live: 'Live',
-        screenUnavailable: 'No screen source',
-        screenHint: 'Choose a screen or window to preview here.',
-        shareFailed: 'Could not start the preview. Check screen sharing support and permissions.',
-        sharingScreen: 'Sharing',
-        connectScreen: 'Share screen',
-        disconnectScreen: 'Stop sharing',
-        screenLocalOnly: 'This preview stays on this machine',
-        cpu: 'CPU',
-        memoryLabel: 'Memory',
-        disk: 'Disk',
-        apps: 'Open windows',
-        noApps: 'No visible windows',
-        workspace: 'Workspace',
-        copied: 'Copied',
-        copy: 'Copy',
-        speak: 'Read aloud',
-        stopSpeak: 'Stop reading',
-        reasoning: 'Thinking',
-        reasoningHide: 'Hide thinking',
-        stalledHint: 'No progress for 90 seconds; it may be stuck waiting for approval.',
-        stalledWait: 'Keep waiting',
-        waitingForInput: 'Waiting for your decision',
-        waitingForInputHint: 'The AI is paused and will not continue',
-        working: 'Working the computer',
-        workingOn: 'Working',
-        thinking: 'Thinking about the next step',
-        queued: 'Steered',
-        stopped: 'Stopped',
-        error: 'Error',
-        retry: 'Retry',
-        reset: 'Rebuild session',
-        resetConfirm: 'Rebuilding loses the current context but keeps task history. Continue?',
-        delete: 'Delete task',
-        deleteConfirm: 'Delete this task? The session log stays in DSH history.',
-        untitled: 'New task',
-        justNow: 'just now',
-        minutesAgo: '{n}m ago',
-        hoursAgo: '{n}h ago',
-        daysAgo: '{n}d ago',
-        ranSteps: 'Ran {n} steps',
-        noActivity: 'No activity yet',
-        noActivityHint: 'Tool calls, command output and evidence appear here in order.',
-        team: 'Team',
-        teamTitle: 'Team',
-        teamRosterTitle: 'Team roster',
-        teamRosterHint: 'The lead delegates and reviews; members work in their own sessions.',
-        teamAssignmentsTitle: 'Recent delegations',
-        teamNoAssignments: 'No delegations yet',
-        teamFilterAll: 'All',
-        teamFilterRunning: 'Running',
-        teamFilterSuccess: 'Done',
-        teamFilterFailed: 'Failed',
-        teamLoadMore: 'Load more',
-        teamLead: 'Lead',
-        teamMember: 'Member',
-        teamNoRoster: 'No teammates yet',
-        meetingTitle: 'Daily stand-up',
-        meetingHint: 'On the first DSH open of the day, everyone reports in the ☀️ stand-up group and the lead writes the minutes.',
-        meetingEnabled: 'Automatic stand-up',
-        meetingWeekdaysOnly: 'Schedule',
-        meetingEveryDay: 'Every day',
-        meetingWorkdays: 'Weekdays only',
-        meetingOnlyWhenWork: 'Trigger',
-        meetingAlways: 'Every day',
-        meetingWhenWork: 'Only when there was work',
-        meetingRunNow: 'Run now',
-        meetingLastMinutes: 'Last minutes',
-        meetingNoMinutes: 'No stand-up minutes yet.',
-        openMeetingGroup: 'Open stand-up group',
-        meetingHistory: 'Earlier minutes',
-        meetingChars: '{n} chars',
-        meetingExport: 'Export minutes',
-        meetingExported: 'Minutes exported',
-        meetingSearch: 'Search date or content',
-        meetingNoMatch: 'No matching minutes',
-        meetingSaved: 'Stand-up settings saved',
-        meetingRunStarted: 'Stand-up started — check the group shortly',
-        meetingFailed: 'Stand-up action failed',
-        loadEarlier: 'Load earlier',
-        noMoreHistory: 'No earlier messages',
-        replyYou: 'You',
-        replay: 'Replay',
-        replayTitle: 'Conversation replay',
-        replayEmpty: 'No messages to replay yet.',
-        replayBot: 'Bot',
-        replayPlay: 'Play',
-        replayPause: 'Pause',
-        replayStep: 'Replay position',
-        problemTitle: 'That attempt did not finish',
-        problemUnknown: 'The run stopped without a clear reason.',
-        problemTried: 'Tried',
-        problemRetry: 'Retry once',
-        problemRephrase: 'Try another way',
-        problemCopy: 'Copy diagnostics',
-        problemCopyDone: 'Diagnostics copied',
-        copyFailed: 'Copy failed',
-        problemDetails: 'Technical details',
-        problemPrompt: 'The previous task did not finish. First explain in plain language where it got stuck and why, then try a simpler approach; do not repeat the failed command.',
-        modelMissing: 'No model connected',
-        technicalDetails: 'Technical details (optional)',
-        intentWebRead: 'Reading web content',
-        intentWebOpen: 'Opening a web page',
-        intentWebClick: 'Clicking a web control',
-        intentWebType: 'Filling a web form',
-        intentDisk: 'Checking disk space',
-        intentProcess: 'Checking running programs',
-        intentFile: 'Browsing files',
-        intentWait: 'Waiting for the task',
-        intentCommand: 'Running a local operation',
-        intentImage: 'Looking at the screen',
-        intentDelegate: 'Delegating to',
-        intentHire: 'Hiring a specialist',
-        intentSearch: 'Searching',
-        updateAvailable: 'New version v{version} available',
-        updateHint: 'Download the new build and restart DSH to apply it.',
-        updateDownload: 'Download update',
-        updateLater: 'Remind me later',
-        theme: 'Theme',
-        themeDark: 'Orbit',
-        themeWarm: 'Apricot',
-        themeInk: 'Sumi',
-        themeAurora: 'Fjord',
-        themeEmber: 'Canyon',
-        themeDarkHint: 'Midnight and moonlight',
-        themeWarmHint: 'Linen and tangerine',
-        themeInkHint: 'Rice paper and pine ink',
-        themeMistHint: 'Deep teal and mint',
-        themeClayHint: 'Volcanic rock and coral',
-        modelMissingHint: 'Connect an API and choose a default model in DSH settings before sending a task.',
-        modelRetry: 'Retry',
-        modelConnected: 'Model connected',
-        quoteJump: 'Jump to the original message',
-        quote: 'Quote',
-        pinMessage: 'Pin',
-        unpinMessage: 'Unpin',
-        pinnedMessage: 'Pinned message',
-        pinSaved: 'Pinned',
-        unpinSaved: 'Unpinned',
-        pinnedList: 'Pinned list',
-        pinnedClearAll: 'Clear all pins',
-        searchTitle: 'Search messages',
-        searchPlaceholder: 'Search chats, memory, or type a command…',
-        searchEmpty: 'No matching messages or memories',
-        searchFailed: 'Search failed',
-        previousPage: 'Previous',
-        nextPage: 'Next',
-        searchRange: '{start}–{end} of {total}',
-        searchHint: 'Ctrl K opens the command center; type to search all chats and memory',
-        commandTitle: 'Command center',
-        historyContext: 'Message context',
-        searchScopeThread: 'This chat',
-        searchScopeAll: 'All chats',
-        exportThread: 'Export conversation',
-        exported: 'Conversation exported',
-        exportFailed: 'Export failed',
-        pinsTitle: 'Pinned & saved',
-        pinsEmpty: 'No pinned or saved messages yet',
-        pinsRemove: 'Remove from saved',
-        rename: 'Rename',
-        renameHint: 'Double-click to rename',
-        renamed: 'Title updated',
-        pin: 'Pin',
-        unpin: 'Unpin',
-        archive: 'Archive',
-        unarchive: 'Unarchive',
-        showArchived: 'Show archived ({n})',
-        hideArchived: 'Hide archived',
-        archived: 'Archived',
-        unarchived: 'Unarchived',
-        teamHint: 'Subagents spawned by the main bot show up here and work in parallel.',
-        teamEmpty: 'No subagents running.',
-        qualityTitle: 'Quality',
-        runs: 'Runs',
-        success: 'Success',
-        failed: 'Failed',
-        successRate: 'Success rate',
-        verified: 'Verified',
-        needsReview: 'Review',
-        verifiedRate: 'Verified rate',
-        verdictPassed: 'Pass',
-        verdictReview: 'Review',
-        verdictFailed: 'Fail',
-        notify: 'Notify',
-        notifyTitle: 'QQ notifications',
-        notifyHint: 'Only sends when a task completes, fails or is interrupted; intermediate steps, watchdog and auto-continue do not send. SMTP uses a QQ Mail authorization code; desktop mode needs a logged-in QQ.',
-        notifyEnabled: 'Enable notifications',
-        notifyOn: 'On',
-        notifyOff: 'Off',
-        notifyRemoteControl: 'Allow QQ remote commands',
-        notifyRemoteHint: 'Reads only the contact’s current chat window; supports /tasks, /use N, /status, /stop, /continue, /retry.',
-        notifySuccessMode: 'Notify on',
-        notifySuccessAll: 'Completion and interruption',
-        notifySuccessFailures: 'Interruption/failure only',
-        notifyQuietStart: 'Quiet start',
-        notifyQuietEnd: 'Quiet end',
-        notifyInterval: 'Minimum interval (seconds)',
-        budgetTitle: 'Run budget',
-        budgetHint: 'A run that exceeds any limit is checkpointed and stopped instead of running away unattended.',
-        budgetPreset: 'Budget profile',
-        budgetEconomy: 'Economy (80k tokens)',
-        budgetStandard: 'Standard (200k tokens)',
-        budgetDeep: 'Deep (400k tokens)',
-        budgetCustom: 'Custom',
-        budgetUsage: 'This thread: {used} tokens · per-run cap {max}',
-        budgetRunUsage: 'Current run: {used} / {max} tokens',
-        budgetDailyUsage: 'Today: {used} / {max} tokens',
-        budgetRunIdle: 'No active run',
-        budgetMinutes: 'Max minutes',
-        budgetTools: 'Max tool calls',
-        budgetTokens: 'Per-run token cap',
-        budgetDailyTokens: 'Daily token cap',
-        budgetDailyHint: 'The run stops when today’s total exceeds the cap; default 2,000,000.',
-        notifyMethod: 'Transport',
-        notifySmtp: 'QQ Mail SMTP',
-        notifyDesktop: 'QQ desktop',
-        notifyEmail: 'QQ email',
-        notifyAuth: 'SMTP authorization code',
-        notifyTo: 'Recipient QQ email',
-        notifyContact: 'QQ contact / group',
-        notifySave: 'Save',
-        notifyTest: 'Send test',
-        notifySaved: 'Notification settings saved',
-        settingsSaved: 'Settings saved',
-        settingsSaveFailed: 'Save failed',
-        budgetSaveFailed: 'Notification saved, but budget save failed',
-        settingsLoadFailed: 'Could not load settings',
-        settingsRetry: 'Reload',
-        notifyTested: 'Test message sent',
-        notifyFailed: 'Notification failed',
-        notifyStatus: 'Notification status',
-        notifyNoSend: 'Nothing sent yet',
-        lastSent: 'Last sent',
-        safetyTitle: 'Safety / Undo',
-        safetyEmpty: 'No destructive-operation snapshots yet.',
-        snapshotFiles: 'paths',
-        undoSnapshot: 'Undo',
-        restored: 'restored',
-        undoing: 'Undoing',
-        undoDone: 'Snapshot restored',
-        undoFailed: 'Undo failed',
-        steps: 'steps',
-        noRuns: 'No task history yet.',
-        noRunsHint: 'Recent results and verification status appear here once a task runs.',
-        checkpointTitle: 'Last run was interrupted — resume from checkpoint',
-        checkpointHint: 'Carries the goal, last action and error; no restart from scratch.',
-        resume: 'Resume from checkpoint',
-        resuming: 'Resuming',
-        resumed: 'Resumed from checkpoint',
-        skills: 'Skills',
-        skillTitle: 'Skills',
-        skillHint: 'Save a task as a skill when you want to reuse it; one-off prompts are no longer auto-added.',
-        skillEmpty: 'No skills yet. Save one from a task card when you want to reuse it.',
-        skillAuto: 'auto',
-        skillUses: 'used',
-        skillSuccessRate: 'success',
-        params: 'params',
-        skillRun: 'Run',
-        skillDelete: 'Delete',
-        skillSaveCurrent: 'Save current task as skill',
-        skillSaved: 'Saved as skill',
-        skillSaveFailed: 'Save skill failed',
-        skillRunning: 'Started a new task from the skill',
-        skillRunFailed: 'Run skill failed',
-        skillDeleted: 'Skill deleted',
-        bots: 'Bots',
-        newBot: 'New bot',
-        editBot: 'Bot settings',
-        manageBots: 'Manage bots',
-        botName: 'Name',
-        botEmoji: 'Avatar',
-        botTagline: 'Tagline',
-        botPersona: 'Extra instructions',
-        botPersonaHint: 'Applies only to this bot: role, tone, strengths, boundaries.',
-        botPersonaPlaceholder: 'e.g. You are great at web research. Find evidence before concluding.',
-        botPreset: 'Agent preset',
-        botPresetAuto: 'Follow default',
-        botModel: 'Model',
-        botModelAuto: 'Follow default',
-        botWorkspace: 'Workspace',
-        botWorkspaceHint: 'Leave blank for the shared workspace. Must be an absolute path.',
-        botPrivilege: 'Permission mode',
-        botPrivilegeStandard: 'Standard (file sandbox)',
-        botPrivilegeAdmin: 'Full access + Administrator',
-        adminAckLabel: 'I understand administrator operations run directly and allow this bot to use administrator rights',
-        adminConfirmRequired: 'Confirm the administrator warning before saving',
-        botPrivilegeHint: 'Full access disables the DSH file sandbox and lets the bot run administrator commands through admin_exec.py. Enable only for bots you trust.',
-        botAutonomy: 'Task mode',
-        botAutonomyInteractive: 'Interactive (ask when needed)',
-        botAutonomyUnattended: 'Unattended (no questions, model judgment)',
-        botAutonomyHint: 'Unattended disables bot_ask and question endings; the bot proceeds with the most reasonable assumption and auto-continues at most 8 times. Use when you are away.',
-        botMemoryHint: 'Each bot has its own long-term memory.',
-        botDelete: 'Delete bot',
-        botDeleteConfirm: 'Delete this bot with its tasks and routines? DSH history is kept.',
-        botDefault: 'Default',
-        botSave: 'Save',
-        botSaving: 'Saving',
-        botCreated: 'Bot created',
-        botUpdated: 'Bot updated',
-        privilegeLiveFailed: 'Permission saved, but the live session could not switch',
-        botDeleted: 'Bot deleted',
-        botNamePlaceholder: 'e.g. Scout',
-        botNameRequired: 'Enter a bot name',
-        botTaglinePlaceholder: 'e.g. Web and document research',
-        botWorkspacePlaceholder: 'D:\\projects',
-        catalogFailed: 'Could not read the catalog; enter the model manually',
-        routines: 'Routines',
-        routineTitle: 'Routines',
-        routineHint: 'Give recurring work to the clock. Runs while DSH is open.',
-        routineEmpty: 'No routines yet.',
-        routineEmptyHint: 'Start with a template; time and content can be edited later.',
-        routinePresetDailyTitle: 'Daily work summary',
-        routinePresetDailyPrompt: 'Summarize today’s completed tasks, failed tasks, and what to watch tomorrow, in at most 5 bullet points.',
-        routinePresetWeeklyTitle: 'Weekly file review',
-        routinePresetWeeklyPrompt: 'Review files added or changed in the workspace this week; list important changes and temporary files to clean up.',
-        routinePresetHourlyTitle: 'Hourly task check',
-        routinePresetHourlyPrompt: 'Check running and recently failed tasks; if there are no issues, reply only “OK”.',
-        routineNew: 'New routine',
-        routineEdit: 'Edit routine',
-        routineName: 'Name',
-        routinePrompt: 'What to run',
-        routinePromptPlaceholder: 'e.g. Scan the workspace and give me a one-line summary.',
-        routineSchedule: 'Schedule',
-        routineDaily: 'Daily',
-        routineWeekly: 'Weekly',
-        routineEvery: 'Every',
-        routineCron: 'Cron',
-        routineCronUnsupported: 'not supported yet',
-        routineTime: 'Time',
-        routineWeekdays: 'Weekdays',
-        routineInterval: 'Interval',
-        routineMinutes: 'minutes',
-        routineHours: 'hours',
-        routineExpression: 'Cron expression',
-        routineEnabled: 'Active',
-        routinePaused: 'Paused',
-        routineRun: 'Run now',
-        routineDelete: 'Delete routine',
-        routineDeleteConfirm: 'Delete this routine? Finished tasks are kept.',
-        routineCreate: 'Create',
-        routineSave: 'Save',
-        routineSaveRun: 'Save & run',
-        routineSaved: 'Routine saved',
-        routineDeleted: 'Routine deleted',
-        routineRunning: 'Started',
-        routineNext: 'Next',
-        routineNoSchedule: 'Unscheduled',
-        routineError: 'Routine action failed',
-        routineNameRequired: 'Enter a name',
-        routinePromptRequired: 'Enter what to run',
-        routineEveryHint: 'At least one minute',
-        dailyAt: 'Daily {time}',
-        weeklyAt: 'Weekly {days} {time}',
-        everyMinutes: 'Every {n} min',
-        everyHours: 'Every {n} h',
-        cronAt: 'Cron {expression}',
-        lastRun: 'Last run {when}',
-        neverRun: 'Never run',
-        weekday1: 'Mon',
-        weekday2: 'Tue',
-        weekday3: 'Wed',
-        weekday4: 'Thu',
-        weekday5: 'Fri',
-        weekday6: 'Sat',
-        weekday7: 'Sun',
-        botCount: '{n} bots',
-        taskRoutine: 'Routine',
-        memoryTitle: 'Long-term memory',
-        memoryHint: 'DSH carries this page into every task. Write your preferences, project context, and recurring workflows.',
-        saveMemory: 'Save memory',
-        memorySaved: 'Memory saved',
-        memoryEmpty: 'No memory yet.',
-        stats: 'This task',
-        turns: 'Turns',
-        tools: 'Tools',
-        tokens: 'Tokens',
-        elapsed: 'Elapsed',
-        model: 'Model',
-        loading: 'Connecting to this machine…',
-        backendDown: 'Backend not ready',
-        backendHint: 'Make sure the plugin is enabled, then refresh the page.',
-        reload: 'Retry',
-        offlineBanner: 'Connection to DSH Bot was interrupted.',
-        stopHint: 'Stop the current task',
-        taskRunning: 'Running',
-        taskIdle: 'Ready',
-        openComputer: 'Computer',
-        closeComputer: 'Hide',
-        memorySaveFailed: 'Save failed',
-        memoryLoadFailed: 'Could not load memory',
-        memoryRetry: 'Reload',
-        sendFailed: 'Send failed',
-        uploadLimit: 'Up to 8 files per message',
-        newTaskFailed: 'Could not create task',
-        resetFailed: 'Rebuild failed',
-        notifTitle: 'DSH is back',
-        notifBody: 'The task is finished.',
-        connectFailed: 'Screen capture failed',
-        scrollBottom: 'Jump to latest',
-        contextWindow: 'Context',
-        memoryPath: 'Memory file',
-        copiedPath: 'Path copied',
-        sessionLabel: 'SESSION',
-        localLabel: 'LOCAL',
-        refresh: 'Refresh',
-        lastUpdated: 'Updated',
-        voiceOn: 'Voice on',
-        voiceOff: 'Voice off',
-        runLog: 'Run log',
-        currentTool: 'Current tool',
-        diskFree: 'free',
-        appCount: '{n} windows',
-        botStatus: 'Local agent',
-        taskMenu: 'Task menu',
-        confirm: 'Confirm',
-        cancel: 'Cancel',
-        discardChanges: 'Discard unsaved changes?',
-        close: 'Close',
-        open: 'Open',
-        collapse: 'Collapse',
-        expand: 'Expand',
-        noPreview: 'No preview',
-        clickRefresh: 'Click to refresh',
-        noScreen: 'Not connected',
-        voice: 'Voice',
-        fullAccess: 'Local access',
-        adminMode: 'Administrator',
-        adminModeHint: 'This bot has administrator rights and system-level operations run directly. Switch it back to Standard in the bot editor if needed.',
-        system: 'System',
-        host: 'Host',
-        user: 'User',
-        modelAuto: 'Auto',
-        threadEmpty: 'No messages in this task yet.',
-        steerHint: 'Sends into the current step',
-        queueHint: 'Queues for the next turn',
-        waitingFirst: 'Waiting for your first sentence',
-        botOnline: 'Online',
-        modelLabel: 'Model',
-        apiError: 'Request failed',
-        sessionReset: 'Session rebuilt',
-        menu: 'Menu',
-        sendHint: 'Ctrl / Cmd + Enter also sends',
-        template: 'Templates',
-        templateTitle: 'Task templates',
-        templateHomework: 'Web homework',
-        templateHomeworkPrompt: 'Open the practice page <paste assignment URL>. Explain each problem, suggest answers and check authorized edits. Ask me before submitting. Stop at exams and proctored pages.',
-        templateRead: 'Web digest',
-        templateReadPrompt: 'Read the text or accessible controls at <URL>. Return five key points, key figures and their sources. Do not capture images.',
-        templateCleanup: 'Disk cleanup',
-        templateCleanupPrompt: 'Only inventory C: and E: for space, caches, old backups, recycle bin and duplicates. Output a cleanup list and estimated reclaim; delete nothing until I confirm.',
-        templateReview: 'Daily review',
-        templateReviewPrompt: 'Summarize the team runs from the last 24 hours: what completed, what failed or was interrupted, and next actions. Do not re-run tasks.',
-        templateResearch: 'Deep research',
-        templateResearchPrompt: 'Research <topic>: list 3 key questions, search at least 4 independent sources with web_search, cross-check and flag conflicts, then write a linked report to report/research-<date>.md with dates, conclusions and 5 actionable recommendations. Never invent sources.',
-        templateWorkbench: 'Isolated workbench',
-        templateWorkbenchPrompt: 'Run python scripts/sandbox.py status, create a workbench with create --name <task> [--copy <path>], then open --name <task>. Do experiments only inside that workbench and report the workspace/profile paths; do not touch the everyday browser profile.',
-        templateOcr: 'Image / OCR',
-        templateOcrPrompt: 'Extract text from <app> in <window>. Read its controls first. If needed, capture only this window. Preserve headings, numbers and order. Flag uncertain text and make no changes.',
-        templateCheckup: 'PC checkup',
-        templateCheckupPrompt: 'Check disk space, memory, CPU and startup entries. Summarize the figures and recommend next steps. Do not capture images, modify settings or delete files.',
-        templatePpt: 'Make a deck',
-        templatePptPrompt: 'Build a real PPT about <topic>: confirm audience, slide count and theme (midnight/warm/mono/aurora/ember), then run python scripts/studio.py ppt --out <deck.pptx> --spec <spec.json>; spec needs title, subtitle, theme and slides (bullets/stats/quote/section). After generation only verify page count and that the file exists—do not inspect XML/fonts/shape geometry or hunt for LibreOffice. Return the path and per-slide points immediately.',
-        templateDoc: 'Write a document',
-        templateDocPrompt: 'Turn <topic/material> into a DOCX: prepare Markdown first, then run python scripts/studio.py doc --out <report.docx> --markdown <report.md>. Verify headings, tables and paragraphs; return the path and 3 revision suggestions.',
-        templateSheet: 'Make a sheet',
-        templateSheetPrompt: 'Turn <data/CSV> into a styled XLSX: prepare CSV/JSON, then run python scripts/studio.py sheet --out <data.xlsx> --csv <data.csv> --title <title>. Verify row count, header, number formats and chart; return the path and a short data summary.',
-        templateGame: 'Make a game',
-        templateGamePrompt: 'Build a playable single-file HTML game: run python scripts/studio.py game --out <game.html> --kind snake|memory|runner --title <title>, then open and verify it. Return controls and the path. Iterate on the generated file for levels/art/sound.',
-        templateMusic: 'Make music',
-        templateMusicPrompt: 'Generate local <style: lofi/upbeat/ambient> music: run python scripts/studio.py music --out <theme.wav> --style <style> --seconds <seconds> to produce WAV + MIDI. Return duration, BPM and path. State that it is local synthesis, not a cloud model; regenerate with new parameters for another arrangement.',
-        templateVocational: 'Vocational course',
-        templateVocationalPrompt: 'Open the course page <URL>. Identify completed and pending lessons. Review materials in order, track progress and explain practice problems. Recheck stalled pages. Stop at sign-in, exams, proctoring or submission.',
-        attachment: 'Attachment',
-        attachmentCopy: 'Copy path',
-        attachmentCopied: 'Copied',
-        attachmentPreview: 'Preview image',
-        attachmentPrev: 'Previous image',
-        attachmentNext: 'Next image',
-        attachmentDownload: 'Download',
-        zoomIn: 'Zoom in',
-        zoomOut: 'Zoom out',
-        zoomReset: 'Reset zoom',
-        attachmentImages: 'Images',
-        attachmentPdfs: 'PDF',
-        attachmentSheets: 'Sheets',
-        attachmentCodeFiles: 'Code',
-        attachmentFiles: 'Files',
-        imageRefreshed: 'Preview refreshed',
-        context: 'Context',
-        thinkingDone: 'Thought',
-        questionKicker: 'DECISION NEEDED',
-        questionTitle: 'DSH is waiting for you',
-        questionSubmit: 'Submit answer',
-        questionSkip: 'Skip',
-        questionOther: 'Other / custom',
-        questionMulti: 'Select all that apply',
-        questionHint: 'It will continue after you answer.',
-        questionSubmitting: 'Submitting',
-        approvalKicker: 'APPROVAL NEEDED',
-        approvalTitle: 'The AI is waiting for your approval',
-        approvalAllow: 'Allow once',
-        approvalDeny: 'Reject',
-        approvalReason: 'Reason',
-        approvalHint: 'The AI is paused and will not continue; this decision applies to this call only.',
-        approvalNativeKicker: 'DSH APPROVAL',
-        approvalNativeTitle: 'DSH is waiting for approval',
-        approvalNativeHint: 'The approval popup is in the DSH session list on the left; the Bot cannot answer it. Return to DSH to decide, or stop this task.',
-        approvalNativeOpen: 'Return to DSH',
-        approvalNativeManual: 'Click “New chat” at the top-left to return to DSH and handle the approval; do not refresh the page.',
-        stoppedByUser: 'You stopped this turn',
-        retryHint: 'Let DSH continue',
-        offlineHint: 'Backend is not answering, retrying…',
-        memoryPlaceholder: 'For example:\n- I work on Windows and use PowerShell\n- Projects live in D:\\projects\n- Reply in Chinese, skip the fluff',
-        memoryHistory: 'Version history',
-        memoryHistoryHint: 'Each save is a Git commit. Inspect the diff or roll back here.',
-        memoryHistoryEmpty: 'No commits yet. Save once to create the first one.',
-        memoryDiff: 'Diff',
-        memoryRestore: 'Restore this version',
-        memoryRestored: 'Restored to the selected version',
-        memoryNoGit: 'Git is not available; memory still saves but without history.',
-        memoryDirty: 'Uncommitted changes',
-        tool_bash: 'Run command',
-        tool_read: 'Read file',
-        tool_write: 'Write file',
-        tool_edit: 'Edit file',
-        tool_glob: 'Scan files',
-        tool_grep: 'Search content',
-        tool_web_search: 'Search web',
-        tool_web_fetch: 'Fetch page',
-        tool_subagent: 'Spawn subagent',
-        tool_workflow: 'Orchestrate',
-        tool_present: 'Deliver files',
-        tool_todo_write: 'Update plan',
-        tool_create_goal: 'Set goal',
-        tool_update_goal: 'Advance goal',
-        tool_ask_user_question: 'Ask you',
-        tool_bot_ask: 'Decision needed',
-        tool_skill: 'Load skill',
-        tool_read_image: 'View image',
-        tool_job_output: 'Read job',
-        tool_job_list: 'List jobs',
-        tool_send_message: 'Message subagent',
-        tool_terminal_open: 'Open terminal',
-        tool_terminal_read: 'Read terminal',
-        tool_run_code: 'Run code',
-        tool_exit_plan_mode: 'Exit plan mode',
-        tool_cordis_inspect_query: 'Inspect runtime',
-        tool_schedule_create: 'Schedule task',
-        tool_default: 'Run tool',
-        group: 'Group',
-        groups: 'Groups',
-        newGroup: 'New group',
-        editGroup: 'Group settings',
-        groupName: 'Group name',
-        groupNamePlaceholder: 'e.g. Growth review, Site launch',
-        groupMembers: 'Members (at least 2)',
-        groupCreate: 'Create group',
-        groupSave: 'Save',
-        groupSaving: 'Saving',
-        groupDelete: 'Delete group',
-        groupDeleteConfirm: 'Delete this group? Member sessions and their history will be removed.',
-        groupMinMembers: 'Pick at least 2 members',
-        groupHint: 'When not @-mentioned, use the routing below; @name sends only to that member.',
-        groupRouting: 'Message routing',
-        groupRoutingAll: 'Everyone: all members reply when not mentioned',
-        groupRoutingLeader: 'Leader: leader handles first and can delegate',
-        groupRoutingHint: 'Leader mode is quieter; use @all when you want a full discussion.',
-        groupMembersCount: '{n} members',
-        groupMentionAll: 'everyone',
-        groupEmpty: 'No messages in this group yet',
-        groupWelcome: 'Say something, @ whoever should answer.',
-        groupCreated: 'Group created',
-        groupUpdated: 'Group updated',
-        groupDeleted: 'Group deleted',
-        speaker: 'Member',
-        atMember: '@ member',
-        tool_bot_dispatch: 'Dispatch to member',
-        role: 'Team role',
-        roleMember: 'Member',
-        roleLead: 'Lead (can delegate)',
-        roleHint: 'The lead is the only bot you talk to; it delegates to members and receives their reports.',
-        botEffort: 'Reasoning effort',
-        botEffortAuto: 'Follow default',
-        botEffortHint: 'Follow the DSH default or choose a model for new sessions. Effort defaults to max for leads and high for members.',
-        teamTemplate: 'Add specialist',
-        teamTemplateConfirm: 'Create or refresh the team template? Adds Boss / Disk cleanup / University bots; existing edits are kept.',
-        teamTemplateDone: 'Team is ready — just talk to the Boss',
-        teamTemplateFailed: 'Could not set up the team',
-        assignmentTo: 'Delegated to',
-        assignmentRunning: 'Running',
-        assignmentDone: 'Done',
-        assignmentFailed: 'Failed',
-        assignmentAborted: 'Aborted',
-        assignmentSummary: 'Result',
-        assignmentStats: '{steps} steps · {duration} · {tokens}',
-        assignmentRetried: 'Delegation retried; its receipt will return here',
-        assignmentRetryCount: 'Retry {n}',
-        hireMember: 'New member',
-      },
+    // One key per translation pair. DSH still receives its two locale dictionaries.
+    const COPY = { zh: {}, en: {} }
+    for (const [key, [zh, en]] of Object.entries({
+      panel: ['DSH Bot', 'DSH Bot'],
+      tagline: ['本地智能体 · 全权限', 'LOCAL AGENT · FULL ACCESS'],
+      moreActions: ['更多任务操作', 'More task actions'],
+      online: ['本机在线', 'Connected'],
+      connecting: ['连接中', 'CONNECTING'],
+      offline: ['离线', 'Offline'],
+      newTask: ['新任务', 'New task'],
+      tasks: ['任务', 'Tasks'],
+      overview: ['任务总览', 'Task overview'],
+      overviewFind: ['搜索任务、群聊或 Bot', 'Search tasks, groups or bots'],
+      overviewAll: ['全部', 'All'],
+      overviewAction: ['待处理', 'Needs attention'],
+      overviewRunning: ['运行中', 'Running'],
+      overviewArchived: ['已归档', 'Archived'],
+      overviewDrafts: ['草稿', 'Drafts'],
+      overviewReset: ['清除筛选', 'Clear filters'],
+      overviewNone: ['没有符合条件的任务', 'No matching tasks'],
+      overviewError: ['任务总览刷新失败', 'Unable to refresh tasks'],
+      overviewDaily: ['今日用量', 'Today'],
+      overviewResetTime: ['本地时间零点重置', 'Resets at local midnight'],
+      overviewApproval: ['待审批', 'Approval'],
+      overviewQuestion: ['待回答', 'Question'],
+      overviewResume: ['可继续', 'Resumable'],
+      overviewFailed: ['失败', 'Failed'],
+      overviewAborted: ['已中断', 'Interrupted'],
+      overviewSuccess: ['已完成', 'Completed'],
+      overviewReview: ['待复核', 'Review'],
+      overviewIdle: ['空闲', 'Idle'],
+      overviewDraft: ['草稿', 'Draft'],
+      overviewCurrent: ['当前', 'Current'],
+      overviewOpen: ['打开任务总览', 'Open task overview'],
+      searchIncomplete: ['有 {n} 个会话的正文暂时无法读取', 'Message history unavailable for {n} chats'],
+      exportTruncated: ['内容较长，已导出截断版本', 'Long conversation exported with truncation'],
+      noTasks: ['还没有任务', 'No tasks yet'],
+      welcomeTitle: ['今天想完成什么？', 'What’s on your mind?'],
+      welcomeSub: ['从下面选个起点，或在输入框中描述任务。', 'Choose a starting point or describe a task below.'],
+      welcomeTeamCta: ['添加专家', 'Add a specialist'],
+      welcomeTeamHint: ['让不同的 Bot 分工协作', 'Share tasks between bots'],
+      starterDesktop: ['操作应用窗口', 'Control an app'],
+      starterSystem: ['查看电脑状态', 'Check this computer'],
+      starterFiles: ['整理下载文件', 'Organize downloads'],
+      starterProject: ['检查项目', 'Review a project'],
+      starterBackup: ['备份文档', 'Back up documents'],
+      previewDraft: ['填入草稿', 'Add to draft'],
+      guideOpen: ['使用指引', 'Guide'],
+      guideKicker: ['新手上路', 'GETTING STARTED'],
+      guideTitle: ['4 步认识 DSH Bot', 'Meet DSH Bot in 4 steps'],
+      guideStep1Title: ['一句话交代', 'Just describe the job'],
+      guideStep1Body: ['不用学命令，直接把目标、范围、完成标准说清楚。', 'No commands to learn. State the goal, scope and what “done” means.'],
+      guideStep1Bullet1: ['说清“做到什么算完成”，比说步骤更有用。', 'Say what counts as finished, not every step.'],
+      guideStep1Bullet2: ['不确定时先说“先别动，给我方案”。', 'When unsure, ask for a plan before changes.'],
+      guideStartTask: ['新建第一个任务', 'Create my first task'],
+      guideStep2Title: ['专家按需添加', 'Add specialists on demand'],
+      guideStep2Body: ['默认只有老大。需要课程、磁盘、软件等专家时再加，不用一次装一堆。', 'You start with the Boss only. Add course, disk or software experts when needed.'],
+      guideStep2Bullet1: ['每个专家有独立记忆、技能和工作区。', 'Each specialist has its own memory, skills and workspace.'],
+      guideStep2Bullet2: ['也可以直接让老大判断该不该招人。', 'Or let the Boss decide whether hiring is worthwhile.'],
+      guideAddSpecialist: ['添加一个专家', 'Add a specialist'],
+      guideStep3Title: ['常用入口', 'Everyday entries'],
+      guideStep3Body: ['这些入口能省很多重复操作。', 'These save repeated setup work.'],
+      guideStep3Bullet1: ['模板：日报、复盘、智慧职教/刷课。', 'Templates: daily report, review, vocational course runner.'],
+      guideStep3Bullet2: ['记忆：长期偏好、固定流程、项目背景。', 'Memory: long-term preferences, routines and project context.'],
+      guideStep3Bullet3: ['语音在输入框右侧，主题在右上角三个点。', 'Voice sits by the composer; themes sit under the top-right menu.'],
+      guideStep4Title: ['它怎么动电脑', 'How it drives the computer'],
+      guideStep4Body: ['在输入框下方打开“桌面操作”，检查当前模型、权限和窗口操作记录。', 'Open Desktop under the composer to check the model, permissions and recent actions.'],
+      guideStep4Bullet1: ['原生工具先读窗口控件。遇到画布时，只取目标窗口图像。', 'Read the target controls first. For a canvas, use only that window image.'],
+      guideStep4Bullet2: ['在 DSH 会话里决定应用授权。每次修改后复查原窗口。', 'Decide app access in the DSH session. Recheck the same window after each change.'],
+      guideStep4Bullet3: ['考试、监考、交卷页面不会自动作答。', 'Exam and proctored pages are never auto-answered.'],
+      guideSkip: ['以后再说', 'Later'],
+      guidePrev: ['上一步', 'Back'],
+      guideNext: ['下一步', 'Next'],
+      guideDone: ['开始使用', 'Start using it'],
+      suggestion1: ['列出当前占用资源最多的应用，并说明它们在做什么。', 'List the busiest apps on this computer and explain what they are doing.'],
+      suggestion2: ['按文件类型整理下载文件夹，先列出分类方案，等我确认后再移动。', 'Group my downloads by file type. Show a plan and wait for confirmation before moving files.'],
+      suggestion3: ['检查这个项目的依赖与测试，列出最值得优先修复的问题。', 'Review dependencies and tests in this project and prioritize the issues to fix.'],
+      suggestion4: ['帮我写一个每天备份文档的脚本，先说明保存位置和恢复方法。', 'Write a daily document backup script. Explain where backups go and how to restore them.'],
+      inputPlaceholder: ['描述任务，或拖入文件和截图…', 'Describe a task or drop files and images…'],
+      inputBusy: ['它正在干活。输入可即时插话。', 'It is working. Type to steer it mid-step.'],
+      attach: ['添加附件', 'Attach files'],
+      pasteHint: ['可直接粘贴截图', 'Paste a screenshot directly'],
+      dropHint: ['松手添加文件 / 截图', 'Drop files / screenshots here'],
+      uploading: ['正在上传', 'Uploading'],
+      uploadFailed: ['附件上传失败', 'Upload failed'],
+      uploadTooLarge: ['附件不能超过 20MB', 'Attachments must be under 20MB'],
+      removeAttachment: ['移除附件', 'Remove attachment'],
+      dictate: ['语音输入', 'Voice input'],
+      voiceStarted: ['Windows 听写已开启，说完再点一次麦克风结束', 'Windows voice typing is on; click the mic again to stop'],
+      voiceStopped: ['Windows 听写已关闭', 'Windows voice typing is off'],
+      voiceStop: ['结束语音输入', 'Stop voice input'],
+      voiceUnsupported: ['当前环境不支持语音识别', 'Speech recognition is unavailable here'],
+      voiceFailed: ['语音识别失败', 'Speech recognition failed'],
+      send: ['发送', 'Send'],
+      sending: ['发送中', 'Sending'],
+      stop: ['停止', 'Stop'],
+      stopHint: ['停止当前任务', 'Stop the current task'],
+      stopDone: ['已停止', 'Stopped'],
+      stopping: ['停止中…', 'Stopping…'],
+      hint: ['Enter 发送 · Shift + Enter 换行', 'Enter to send · Shift + Enter for a new line'],
+      difficulty: ['任务难度', 'Task difficulty'],
+      difficultySimple: ['简单', 'Simple'],
+      difficultyStandard: ['标准', 'Standard'],
+      difficultyHard: ['困难', 'Hard'],
+      difficultySimpleHint: ['直接给结果，少绕路', 'Give the result with minimal detours'],
+      difficultyStandardHint: ['完整执行并验证', 'Execute fully and verify'],
+      difficultyHardHint: ['深入分析，多一步核验', 'Deeper analysis with extra checks'],
+      localAccess: ['本地电脑', 'Local computer'],
+      computer: ['电脑', 'Computer'],
+      desktop: ['桌面操作', 'Computer Use'],
+      desktopApp: ['访问应用', 'App access'],
+      desktopInput: ['使用全局键鼠', 'System input'],
+      desktopAskHint: [
+        '请到 DSH 确认应用名称和权限范围。拒绝或停止后，本轮不会自动重试。',
+        'Check the app and scope in DSH. A denied or stopped operation will not be replayed automatically.',
+      ],
+      desktopInputHint: ['系统键鼠可能影响你正在使用的窗口。请在 DSH 单独决定是否允许。', 'System input can affect other windows. Decide separately in DSH.'],
+      desktopMode: ['本任务的 CUA 模式', 'CUA mode for this task'],
+      desktop_auto: ['自动', 'Auto'],
+      desktop_inspect: ['仅观察', 'Inspect'],
+      desktop_off: ['关闭', 'Off'],
+      desktopHint_auto: ['在 DSH 授权范围内操作。每次输入后，重新读取目标窗口。', 'Use DSH app permissions. Read the target window again after each action.'],
+      desktopHint_inspect: ['只允许 CUA 读取窗口。选择应用时 DSH 可能将其启动。', 'CUA input is blocked. Selecting an app may launch it.'],
+      desktopHint_off: ['禁止此任务调用原生 CUA。不改变文件和终端权限。', 'Native CUA is blocked here. File and shell permissions stay unchanged.'],
+      desktopBusy: ['任务运行时不能切换模式。', 'Stop or finish the task before switching modes.'],
+      desktopBlocked: ['全局键鼠已禁用', 'System input blocked'],
+      desktopAsk: ['全局键鼠由 DSH 管理', 'System input managed by DSH'],
+      desktopSkill: ['官方技能可用', 'Host skill available'],
+      desktopSkillMissing: ['未检测到官方技能', 'Host skill not detected'],
+      desktopModelHint: ['请确认当前提供方支持图像和 Computer Use。', 'Check that your provider supports images and Computer Use.'],
+      desktop_ptc: ['PTC', 'PTC'],
+      desktop_direct: ['原生工具', 'Native tool'],
+      desktop_program: ['独立程序', 'CUA program'],
+      desktop_disabled: ['未开启', 'Disabled'],
+      desktop_unavailable: ['工具未就绪', 'Unavailable'],
+      desktop_legacy: ['旧版宿主', 'Legacy host'],
+      desktopEnable: ['请在 DSH 的内置插件中开启“自动电脑操作”，然后新建任务。', 'Enable Computer Use under DSH built-in plugins, then start a new task.'],
+      desktopCheck: ['检查 DSH 的系统支持、原生辅助程序和当前智能体预设。', 'Check the OS, DSH native helper and current agent preset.'],
+      desktopHistory: ['桌面操作记录', 'Desktop activity'],
+      desktopPrevious: ['上轮桌面操作', 'Previous desktop activity'],
+      desktopPrefix: ['界面验收：', 'UI check: '],
+      desktopExisting: ['操作前就有这段文字，请核对结果', 'The text was already visible. Check the result.'],
+      desktopError: ['有操作失败，请核对当前窗口', 'An action failed. Check the window.'],
+      desktopClosed: ['原窗口已关闭，请核对操作结果', 'The original window closed. Check the result.'],
+      desktopBlockedAction: ['有操作被拦截，请核对实际结果', 'An action was blocked. Check the result.'],
+      desktopLive: ['已复查 {checked}/{total}', 'Checked {checked}/{total}'],
+      desktopSystem: ['全局输入 {n} 次', 'System input {n}'],
+      desktopEmpty: ['还没有桌面操作。打开此面板不会截图。', 'No actions yet. Opening this panel does not capture the screen.'],
+      desktopCount: ['观察', 'Reads'],
+      desktopActions: ['操作', 'Actions'],
+      desktopRechecked: ['已复查', 'Rechecked'],
+      desktopImages: ['窗口截图 {n} 次', 'Window captures {n}'],
+      desktopFailures: ['失败 {n}', 'Failed {n}'],
+      desktopDenials: ['拦截 {n}', 'Blocked {n}'],
+      desktopMatched: ['验收文字已命中', 'Expected text found'],
+      desktopMissing: ['没有读到验收文字', 'Expected text missing'],
+      desktopPending: ['还有 {n} 次操作待复查', '{n} actions awaiting a new observation'],
+      desktopNotRead: ['等待目标窗口回读', 'Awaiting the target window'],
+      desktopNoChange: ['回读后界面未变，请核对结果', 'No visible change. Check the result.'],
+      desktopReadback: ['已复查窗口，请核对实际结果', 'Window rechecked. Review the result.'],
+      desktopAssert: ['添加界面验收', 'Add a UI check'],
+      desktopAssertHint: ['在草稿中填写预期出现的文字，Bot 会核对目标窗口的控件树。', 'Enter expected text in the draft. Bot checks the target accessibility tree.'],
+      desktopPrivacy: [
+        '此面板只保留操作类型和状态。控件文字与窗口图像可能发给当前模型，请先收起敏感内容。',
+        'This panel keeps action types and status. The model may receive window text and images. Hide sensitive content first.',
+      ],
+      desktopStatus_running: ['进行中', 'Running'],
+      desktopStatus_dispatched: ['已派发', 'Dispatched'],
+      desktopStatus_observed: ['已读取', 'Observed'],
+      desktopStatus_rechecked: ['已复查', 'Rechecked'],
+      desktopStatus_unchanged: ['无变化', 'Unchanged'],
+      desktopStatus_failed: ['失败', 'Failed'],
+      desktopStatus_blocked: ['拦截', 'Blocked'],
+      desktopStatus_done: ['已完成', 'Done'],
+      desktopStatus_unknown: ['未知', 'Unknown'],
+      templateDesktop: ['操作应用窗口', 'Use an app window'],
+      templateDesktopPrompt: [
+        '用 DSH 原生 Computer Use 在 <应用> 的 <窗口> 里完成 <操作>。先核对窗口，再操作并复查结果，不对外发送。\n界面验收：',
+        'Use native DSH Computer Use in <app> and <window> to <task>. Check the target and read back the result. Do not send anything externally.\nUI check: ',
+      ],
+      activity: ['活动', 'Activity'],
+      memory: ['记忆', 'Memory'],
+      localComputer: ['工具面板', 'Tools'],
+      live: ['实时', 'Live'],
+      screenUnavailable: ['屏幕源未连接', 'No screen source'],
+      screenHint: ['选择要在此处预览的屏幕或窗口。', 'Choose a screen or window to preview here.'],
+      shareFailed: ['无法启动预览，请检查当前环境的投屏支持和权限。', 'Could not start the preview. Check screen sharing support and permissions.'],
+      sharingScreen: ['正在投屏', 'Sharing'],
+      connectScreen: ['浏览器投屏', 'Share screen'],
+      disconnectScreen: ['断开投屏', 'Stop sharing'],
+      screenLocalOnly: ['画面只在本机显示', 'This preview stays on this machine'],
+      cpu: ['CPU', 'CPU'],
+      memoryLabel: ['内存', 'Memory'],
+      disk: ['磁盘', 'Disk'],
+      apps: ['正在运行的窗口', 'Open windows'],
+      noApps: ['没有可见窗口', 'No visible windows'],
+      workspace: ['工作目录', 'Workspace'],
+      copied: ['已复制', 'Copied'],
+      copy: ['复制', 'Copy'],
+      speak: ['朗读', 'Read aloud'],
+      stopSpeak: ['停止朗读', 'Stop reading'],
+      reasoning: ['思考', 'Thinking'],
+      reasoningHide: ['收起思考', 'Hide thinking'],
+      stalledHint: ['90 秒没有新进展，可能卡在授权或等待中。', 'No progress for 90 seconds; it may be stuck waiting for approval.'],
+      stalledWait: ['继续等', 'Keep waiting'],
+      waitingForInput: ['等你确认后继续', 'Waiting for your decision'],
+      waitingForInputHint: ['AI 已暂停，不会继续执行', 'The AI is paused and will not continue'],
+      working: ['正在操作电脑', 'Working the computer'],
+      workingOn: ['正在', 'Working'],
+      thinking: ['正在思考下一步', 'Thinking about the next step'],
+      queued: ['已插话', 'Steered'],
+      stopped: ['已停止', 'Stopped'],
+      error: ['出错', 'Error'],
+      retry: ['重试', 'Retry'],
+      reset: ['重建会话', 'Rebuild session'],
+      resetConfirm: ['重建会话会丢失当前上下文，但保留历史任务。继续？', 'Rebuilding loses the current context but keeps task history. Continue?'],
+      delete: ['删除任务', 'Delete task'],
+      deleteConfirm: ['删除这个任务？会话记录仍保留在 DSH 历史中。', 'Delete this task? The session log stays in DSH history.'],
+      untitled: ['新任务', 'New task'],
+      justNow: ['刚刚', 'just now'],
+      minutesAgo: ['{n} 分钟前', '{n}m ago'],
+      hoursAgo: ['{n} 小时前', '{n}h ago'],
+      daysAgo: ['{n} 天前', '{n}d ago'],
+      ranSteps: ['执行了 {n} 步', 'Ran {n} steps'],
+      noActivity: ['还没有动作', 'No activity yet'],
+      noActivityHint: ['工具调用、命令输出和证据会按时间显示在这里。', 'Tool calls, command output and evidence appear here in order.'],
+      team: ['团队', 'Team'],
+      teamTitle: ['团队', 'Team'],
+      teamRosterTitle: ['团队名册', 'Team roster'],
+      teamRosterHint: ['老大负责派活和验收；成员在各自会话里执行。', 'The lead delegates and reviews; members work in their own sessions.'],
+      teamAssignmentsTitle: ['最近派活', 'Recent delegations'],
+      teamNoAssignments: ['还没有派活记录', 'No delegations yet'],
+      teamFilterAll: ['全部', 'All'],
+      teamFilterRunning: ['进行中', 'Running'],
+      teamFilterSuccess: ['完成', 'Done'],
+      teamFilterFailed: ['失败', 'Failed'],
+      teamLoadMore: ['加载更多', 'Load more'],
+      teamLead: ['老大', 'Lead'],
+      teamMember: ['队员', 'Member'],
+      teamNoRoster: ['还没有团队成员', 'No teammates yet'],
+      meetingTitle: ['每日晨会', 'Daily stand-up'],
+      meetingHint: [
+        '当天第一次打开 DSH 时，全员在 ☀️ 晨会群总结最近工作，老大出纪要。',
+        'On the first DSH open of the day, everyone reports in the ☀️ stand-up group and the lead writes the minutes.',
+      ],
+      meetingEnabled: ['自动晨会', 'Automatic stand-up'],
+      meetingWeekdaysOnly: ['频率', 'Schedule'],
+      meetingEveryDay: ['每天', 'Every day'],
+      meetingWorkdays: ['只在工作日', 'Weekdays only'],
+      meetingOnlyWhenWork: ['触发条件', 'Trigger'],
+      meetingAlways: ['每天都开', 'Every day'],
+      meetingWhenWork: ['只在有工作时开', 'Only when there was work'],
+      meetingRunNow: ['立即开晨会', 'Run now'],
+      meetingLastMinutes: ['上次晨会纪要', 'Last minutes'],
+      meetingNoMinutes: ['还没有晨会纪要。', 'No stand-up minutes yet.'],
+      openMeetingGroup: ['打开晨会群', 'Open stand-up group'],
+      meetingHistory: ['历史纪要', 'Earlier minutes'],
+      meetingChars: ['{n} 字', '{n} chars'],
+      meetingExport: ['导出纪要', 'Export minutes'],
+      meetingExported: ['纪要已导出', 'Minutes exported'],
+      meetingSearch: ['搜索日期或内容', 'Search date or content'],
+      meetingNoMatch: ['没有匹配的纪要', 'No matching minutes'],
+      meetingSaved: ['晨会设置已保存', 'Stand-up settings saved'],
+      meetingRunStarted: ['晨会已开始，稍后看群', 'Stand-up started — check the group shortly'],
+      meetingFailed: ['晨会操作失败', 'Stand-up action failed'],
+      loadEarlier: ['加载更早', 'Load earlier'],
+      noMoreHistory: ['没有更早的消息了', 'No earlier messages'],
+      replyYou: ['你', 'You'],
+      replay: ['回放', 'Replay'],
+      replayTitle: ['对话回放', 'Conversation replay'],
+      replayEmpty: ['这个任务还没有可回放的消息。', 'No messages to replay yet.'],
+      replayBot: ['Bot', 'Bot'],
+      replayPlay: ['播放', 'Play'],
+      replayPause: ['暂停', 'Pause'],
+      replayStep: ['回放进度', 'Replay position'],
+      problemTitle: ['这次没做成', 'That attempt did not finish'],
+      problemUnknown: ['执行中断了，但还没有拿到明确原因。', 'The run stopped without a clear reason.'],
+      problemTried: ['已经尝试', 'Tried'],
+      problemRetry: ['重试一次', 'Retry once'],
+      problemRephrase: ['换个办法', 'Try another way'],
+      problemCopy: ['复制诊断', 'Copy diagnostics'],
+      problemCopyDone: ['诊断已复制', 'Diagnostics copied'],
+      copyFailed: ['复制失败', 'Copy failed'],
+      problemDetails: ['技术细节', 'Technical details'],
+      problemPrompt: [
+        '刚才的任务没有完成。请先用中文说明卡在哪一步、可能原因，再换一种更简单的方法继续；不要重复失败的命令。',
+        'The previous task did not finish. First explain in plain language where it got stuck and why, then try a simpler approach; do not repeat the failed command.',
+      ],
+      modelMissing: ['还没有可用模型', 'No model connected'],
+      technicalDetails: ['技术细节（可选）', 'Technical details (optional)'],
+      intentWebRead: ['读取网页内容', 'Reading web content'],
+      intentWebOpen: ['打开网页', 'Opening a web page'],
+      intentWebClick: ['点击网页控件', 'Clicking a web control'],
+      intentWebType: ['填写网页表单', 'Filling a web form'],
+      intentDisk: ['检查磁盘空间', 'Checking disk space'],
+      intentProcess: ['查看运行中的程序', 'Checking running programs'],
+      intentFile: ['浏览文件', 'Browsing files'],
+      intentWait: ['等待任务继续', 'Waiting for the task'],
+      intentCommand: ['执行一条本机操作', 'Running a local operation'],
+      intentImage: ['查看屏幕画面', 'Looking at the screen'],
+      intentDelegate: ['把任务派给', 'Delegating to'],
+      intentHire: ['招聘新专家', 'Hiring a specialist'],
+      intentSearch: ['搜索', 'Searching'],
+      updateAvailable: ['发现新版本 v{version}', 'New version v{version} available'],
+      updateHint: ['下载新版安装包，重启 DSH 后生效。', 'Download the new build and restart DSH to apply it.'],
+      updateDownload: ['下载新版本', 'Download update'],
+      updateLater: ['稍后提醒', 'Remind me later'],
+      theme: ['界面主题', 'Theme'],
+      themeDark: ['星港', 'Orbit'],
+      themeWarm: ['杏日', 'Apricot'],
+      themeInk: ['远山', 'Sumi'],
+      themeAurora: ['极夜', 'Fjord'],
+      themeEmber: ['赤峡', 'Canyon'],
+      themeDarkHint: ['夜幕蓝与月光紫', 'Midnight and moonlight'],
+      themeWarmHint: ['暖白与杏橙', 'Linen and tangerine'],
+      themeInkHint: ['素纸与松墨', 'Rice paper and pine ink'],
+      themeMistHint: ['深海青与薄荷绿', 'Deep teal and mint'],
+      themeClayHint: ['岩灰与珊瑚红', 'Volcanic rock and coral'],
+      modelMissingHint: ['请先在 DSH 设置里接入 API 并选择默认模型，再发任务。', 'Connect an API and choose a default model in DSH settings before sending a task.'],
+      modelRetry: ['重新检测', 'Retry'],
+      modelConnected: ['模型已连接', 'Model connected'],
+      quoteJump: ['跳到原消息', 'Jump to the original message'],
+      quote: ['引用', 'Quote'],
+      pinMessage: ['置顶', 'Pin'],
+      unpinMessage: ['取消置顶', 'Unpin'],
+      pinnedMessage: ['置顶消息', 'Pinned message'],
+      pinSaved: ['已置顶', 'Pinned'],
+      unpinSaved: ['已取消置顶', 'Unpinned'],
+      pinnedList: ['置顶列表', 'Pinned list'],
+      pinnedClearAll: ['全部取消置顶', 'Clear all pins'],
+      searchTitle: ['搜索消息', 'Search messages'],
+      searchPlaceholder: ['搜索会话、记忆，或输入命令…', 'Search chats, memory, or type a command…'],
+      searchEmpty: ['没有匹配的消息或记忆', 'No matching messages or memories'],
+      searchFailed: ['搜索失败', 'Search failed'],
+      previousPage: ['上一页', 'Previous'],
+      nextPage: ['下一页', 'Next'],
+      searchRange: ['第 {start}–{end} 条，共 {total} 条', '{start}–{end} of {total}'],
+      searchHint: ['Ctrl K 打开命令中心；输入关键词搜索全部会话与记忆', 'Ctrl K opens the command center; type to search all chats and memory'],
+      commandTitle: ['命令中心', 'Command center'],
+      historyContext: ['历史消息', 'Message context'],
+      searchScopeThread: ['本会话', 'This chat'],
+      searchScopeAll: ['全部会话', 'All chats'],
+      exportThread: ['导出会话', 'Export conversation'],
+      exported: ['会话已导出', 'Conversation exported'],
+      exportFailed: ['导出失败', 'Export failed'],
+      pinsTitle: ['收藏夹', 'Pinned & saved'],
+      pinsEmpty: ['还没有收藏或置顶消息', 'No pinned or saved messages yet'],
+      pinsRemove: ['移除收藏', 'Remove from saved'],
+      rename: ['重命名', 'Rename'],
+      renameHint: ['双击重命名', 'Double-click to rename'],
+      renamed: ['标题已更新', 'Title updated'],
+      pin: ['置顶', 'Pin'],
+      unpin: ['取消置顶', 'Unpin'],
+      archive: ['归档', 'Archive'],
+      unarchive: ['取消归档', 'Unarchive'],
+      showArchived: ['显示已归档（{n}）', 'Show archived ({n})'],
+      hideArchived: ['隐藏已归档', 'Hide archived'],
+      archived: ['已归档', 'Archived'],
+      unarchived: ['已取消归档', 'Unarchived'],
+      teamHint: ['主 Bot 派生的子代理会出现在这里，并行干活。', 'Subagents spawned by the main bot show up here and work in parallel.'],
+      teamEmpty: ['没有子代理在跑。', 'No subagents running.'],
+      qualityTitle: ['质量', 'Quality'],
+      runs: ['轮次', 'Runs'],
+      success: ['成功', 'Success'],
+      failed: ['失败', 'Failed'],
+      successRate: ['成功率', 'Success rate'],
+      verified: ['已验收', 'Verified'],
+      needsReview: ['待人工', 'Review'],
+      verifiedRate: ['验收率', 'Verified rate'],
+      verdictPassed: ['通过', 'Pass'],
+      verdictReview: ['待验', 'Review'],
+      verdictFailed: ['未过', 'Fail'],
+      notify: ['通知', 'Notify'],
+      notifyTitle: ['QQ 通知', 'QQ notifications'],
+      notifyHint: [
+        '只在任务完成、失败或中断时通过 QQ 提醒你；中间步骤、看门狗和自动继续不重复发。SMTP 用 QQ 邮箱授权码；桌面模式需要 QQ 已登录。',
+        'Only sends when a task completes, fails or is interrupted; intermediate steps, watchdog and auto-continue do not send. SMTP uses a QQ Mail authorization code; desktop mode needs a logged-in QQ.',
+      ],
+      notifyEnabled: ['启用通知', 'Enable notifications'],
+      notifyOn: ['开', 'On'],
+      notifyOff: ['关', 'Off'],
+      notifyRemoteControl: ['允许 QQ 远程命令', 'Allow QQ remote commands'],
+      notifyRemoteHint: [
+        '只读取「联系人」当前聊天窗口；支持 /tasks、/use N、/status、/stop、/continue、/retry（也可用 /任务、/切换 N、/状态、/停止、/继续、/重试）。',
+        'Reads only the contact’s current chat window; supports /tasks, /use N, /status, /stop, /continue, /retry.',
+      ],
+      notifySuccessMode: ['通知范围', 'Notify on'],
+      notifySuccessAll: ['完成和中断都发', 'Completion and interruption'],
+      notifySuccessFailures: ['只发中断/失败', 'Interruption/failure only'],
+      notifyQuietStart: ['免打扰开始', 'Quiet start'],
+      notifyQuietEnd: ['免打扰结束', 'Quiet end'],
+      notifyInterval: ['最小发送间隔（秒）', 'Minimum interval (seconds)'],
+      budgetTitle: ['运行预算', 'Run budget'],
+      budgetHint: [
+        '单任务超过任一上限会自动写 checkpoint 并停止，避免无人值守时跑飞。',
+        'A run that exceeds any limit is checkpointed and stopped instead of running away unattended.',
+      ],
+      budgetPreset: ['预算档位', 'Budget profile'],
+      budgetEconomy: ['经济（80k token）', 'Economy (80k tokens)'],
+      budgetStandard: ['标准（200k token）', 'Standard (200k tokens)'],
+      budgetDeep: ['深度（400k token）', 'Deep (400k tokens)'],
+      budgetCustom: ['自定义', 'Custom'],
+      budgetUsage: ['本线程累计 {used} token · 单任务上限 {max}', 'This thread: {used} tokens · per-run cap {max}'],
+      budgetRunUsage: ['当前任务 {used} / {max} token', 'Current run: {used} / {max} tokens'],
+      budgetDailyUsage: ['今日累计 {used} / {max} token', 'Today: {used} / {max} tokens'],
+      budgetRunIdle: ['当前没有运行中的任务', 'No active run'],
+      budgetMinutes: ['最长分钟', 'Max minutes'],
+      budgetTools: ['最多工具调用', 'Max tool calls'],
+      budgetTokens: ['单任务 token 上限', 'Per-run token cap'],
+      budgetDailyTokens: ['每日 token 上限', 'Daily token cap'],
+      budgetDailyHint: ['每日累计超过上限会硬停止；默认 2,000,000。', 'The run stops when today’s total exceeds the cap; default 2,000,000.'],
+      notifyMethod: ['发送方式', 'Transport'],
+      notifySmtp: ['QQ 邮箱 SMTP', 'QQ Mail SMTP'],
+      notifyDesktop: ['QQ 桌面版', 'QQ desktop'],
+      notifyEmail: ['QQ 邮箱', 'QQ email'],
+      notifyAuth: ['SMTP 授权码', 'SMTP authorization code'],
+      notifyTo: ['收件 QQ 邮箱', 'Recipient QQ email'],
+      notifyContact: ['QQ 联系人 / 群', 'QQ contact / group'],
+      notifySave: ['保存', 'Save'],
+      notifyTest: ['发送测试', 'Send test'],
+      notifySaved: ['通知设置已保存', 'Notification settings saved'],
+      settingsSaved: ['设置已保存', 'Settings saved'],
+      settingsSaveFailed: ['保存失败', 'Save failed'],
+      budgetSaveFailed: ['通知已保存，但预算保存失败', 'Notification saved, but budget save failed'],
+      settingsLoadFailed: ['设置读取失败', 'Could not load settings'],
+      settingsRetry: ['重新读取', 'Reload'],
+      notifyTested: ['测试消息已发送', 'Test message sent'],
+      notifyFailed: ['通知失败', 'Notification failed'],
+      notifyStatus: ['通知状态', 'Notification status'],
+      notifyNoSend: ['还没有发送过', 'Nothing sent yet'],
+      lastSent: ['上次发送', 'Last sent'],
+      safetyTitle: ['安全 / 撤销', 'Safety / Undo'],
+      safetyEmpty: ['还没有破坏性操作快照。', 'No destructive-operation snapshots yet.'],
+      snapshotFiles: ['个路径', 'paths'],
+      undoSnapshot: ['撤销', 'Undo'],
+      restored: ['已恢复', 'restored'],
+      undoing: ['撤销中', 'Undoing'],
+      undoDone: ['已撤销快照', 'Snapshot restored'],
+      undoFailed: ['撤销失败', 'Undo failed'],
+      steps: ['步', 'steps'],
+      noRuns: ['还没有任务记录。', 'No task history yet.'],
+      noRunsHint: ['任务开始运行后，这里会显示最近结果和验收状态。', 'Recent results and verification status appear here once a task runs.'],
+      checkpointTitle: ['上次任务中断，可从断点继续', 'Last run was interrupted — resume from checkpoint'],
+      checkpointHint: ['会带上目标、最后动作和错误，不再从头重做。', 'Carries the goal, last action and error; no restart from scratch.'],
+      resume: ['从断点继续', 'Resume from checkpoint'],
+      resuming: ['恢复中', 'Resuming'],
+      resumed: ['已从断点继续', 'Resumed from checkpoint'],
+      skills: ['技能', 'Skills'],
+      skillTitle: ['技能库', 'Skills'],
+      skillHint: [
+        '需要复用时，在任务卡里手动存为技能；不会再把一次性提示词自动塞进技能库。',
+        'Save a task as a skill when you want to reuse it; one-off prompts are no longer auto-added.',
+      ],
+      skillEmpty: ['还没有技能。完成任务后在任务卡里点“存为技能”即可。', 'No skills yet. Save one from a task card when you want to reuse it.'],
+      skillAuto: ['自动', 'auto'],
+      skillUses: ['用过', 'used'],
+      skillSuccessRate: ['成功率', 'success'],
+      params: ['参数', 'params'],
+      skillRun: ['运行', 'Run'],
+      skillDelete: ['删除', 'Delete'],
+      skillSaveCurrent: ['保存当前任务为技能', 'Save current task as skill'],
+      skillSaved: ['已保存为技能', 'Saved as skill'],
+      skillSaveFailed: ['保存技能失败', 'Save skill failed'],
+      skillRunning: ['已按技能开始新任务', 'Started a new task from the skill'],
+      skillRunFailed: ['运行技能失败', 'Run skill failed'],
+      skillDeleted: ['技能已删除', 'Skill deleted'],
+      bots: ['Bot', 'Bots'],
+      newBot: ['新建 Bot', 'New bot'],
+      editBot: ['Bot 设置', 'Bot settings'],
+      manageBots: ['管理 Bot', 'Manage bots'],
+      botName: ['名字', 'Name'],
+      botEmoji: ['头像', 'Avatar'],
+      botTagline: ['一句话定位', 'Tagline'],
+      botPersona: ['额外设定', 'Extra instructions'],
+      botPersonaHint: ['只对这个 Bot 生效：角色、语气、专长和边界。', 'Applies only to this bot: role, tone, strengths, boundaries.'],
+      botPersonaPlaceholder: ['例如：你擅长网页检索，先找证据再下结论。', 'e.g. You are great at web research. Find evidence before concluding.'],
+      botPreset: ['Agent Preset', 'Agent preset'],
+      botPresetAuto: ['跟随默认', 'Follow default'],
+      botModel: ['模型', 'Model'],
+      botModelAuto: ['跟随默认', 'Follow default'],
+      botWorkspace: ['工作目录', 'Workspace'],
+      botWorkspaceHint: ['留空使用全局工作目录；必须是绝对路径。', 'Leave blank for the shared workspace. Must be an absolute path.'],
+      botPrivilege: ['权限模式', 'Permission mode'],
+      botPrivilegeStandard: ['标准（文件沙箱）', 'Standard (file sandbox)'],
+      botPrivilegeAdmin: ['完全权限 + 管理员', 'Full access + Administrator'],
+      adminAckLabel: [
+        '我理解管理员操作会直接执行，并允许该 Bot 使用管理员权限',
+        'I understand administrator operations run directly and allow this bot to use administrator rights',
+      ],
+      adminConfirmRequired: ['勾选管理员权限确认后才能保存', 'Confirm the administrator warning before saving'],
+      botPrivilegeHint: [
+        '完全权限会关闭 DSH 文件沙箱，并允许 bot 用 admin_exec.py 提权执行管理员命令。只对你信任的 Bot 开启。',
+        'Full access disables the DSH file sandbox and lets the bot run administrator commands through admin_exec.py. Enable only for bots you trust.',
+      ],
+      botAutonomy: ['任务模式', 'Task mode'],
+      botAutonomyInteractive: ['交互（必要时可拍板）', 'Interactive (ask when needed)'],
+      botAutonomyUnattended: ['无人值守（不打断，按模型判断）', 'Unattended (no questions, model judgment)'],
+      botAutonomyHint: [
+        '无人值守模式会禁用 bot_ask，不允许用问句结束；信息不足时按最合理假设继续，最多自动接管 8 次。适合你不在电脑前时使用。',
+        'Unattended disables bot_ask and question endings; the bot proceeds with the most reasonable assumption and auto-continues at most 8 times. Use when you are away.',
+      ],
+      botMemoryHint: ['每个 Bot 有独立的长期记忆。', 'Each bot has its own long-term memory.'],
+      botDelete: ['删除 Bot', 'Delete bot'],
+      botDeleteConfirm: ['删除这个 Bot 及其任务和例程？DSH 历史会话仍会保留。', 'Delete this bot with its tasks and routines? DSH history is kept.'],
+      botDefault: ['默认', 'Default'],
+      botSave: ['保存', 'Save'],
+      botSaving: ['保存中', 'Saving'],
+      botCreated: ['Bot 已创建', 'Bot created'],
+      botUpdated: ['Bot 已更新', 'Bot updated'],
+      privilegeLiveFailed: ['权限已保存，但当前会话切换失败', 'Permission saved, but the live session could not switch'],
+      botDeleted: ['Bot 已删除', 'Bot deleted'],
+      botNamePlaceholder: ['例如：侦察员', 'e.g. Scout'],
+      botNameRequired: ['请填写 Bot 名字', 'Enter a bot name'],
+      botTaglinePlaceholder: ['例如：网页与资料检索', 'e.g. Web and document research'],
+      botWorkspacePlaceholder: ['D:\\projects', 'D:\\projects'],
+      catalogFailed: ['目录读取失败，可手动填写模型', 'Could not read the catalog; enter the model manually'],
+      routines: ['例程', 'Routines'],
+      routineTitle: ['例程', 'Routines'],
+      routineHint: ['把重复的事交给时间。DSH 开着时，例程会自动运行。', 'Give recurring work to the clock. Runs while DSH is open.'],
+      routineEmpty: ['还没有例程。', 'No routines yet.'],
+      routineEmptyHint: ['选一个模板开始，时间和内容之后都能改。', 'Start with a template; time and content can be edited later.'],
+      routinePresetDailyTitle: ['每日工作摘要', 'Daily work summary'],
+      routinePresetDailyPrompt: [
+        '每天汇总今天完成的任务、失败的任务和明天要注意的事，控制在 5 条以内。',
+        'Summarize today’s completed tasks, failed tasks, and what to watch tomorrow, in at most 5 bullet points.',
+      ],
+      routinePresetWeeklyTitle: ['每周文件盘点', 'Weekly file review'],
+      routinePresetWeeklyPrompt: [
+        '盘点本周工作区新增和修改的文件，列出重要变化和需要清理的临时文件。',
+        'Review files added or changed in the workspace this week; list important changes and temporary files to clean up.',
+      ],
+      routinePresetHourlyTitle: ['每小时任务巡检', 'Hourly task check'],
+      routinePresetHourlyPrompt: [
+        '检查当前运行中和最近失败的任务；没有异常就只回复一句“正常”。',
+        'Check running and recently failed tasks; if there are no issues, reply only “OK”.',
+      ],
+      routineNew: ['新建例程', 'New routine'],
+      routineEdit: ['编辑例程', 'Edit routine'],
+      routineName: ['名称', 'Name'],
+      routinePrompt: ['每次执行什么', 'What to run'],
+      routinePromptPlaceholder: ['例如：扫描工作区变化，给我一句话摘要。', 'e.g. Scan the workspace and give me a one-line summary.'],
+      routineSchedule: ['运行计划', 'Schedule'],
+      routineDaily: ['每天', 'Daily'],
+      routineWeekly: ['每周', 'Weekly'],
+      routineEvery: ['每隔', 'Every'],
+      routineCron: ['Cron', 'Cron'],
+      routineCronUnsupported: ['暂不支持', 'not supported yet'],
+      routineTime: ['时间', 'Time'],
+      routineWeekdays: ['星期', 'Weekdays'],
+      routineInterval: ['间隔', 'Interval'],
+      routineMinutes: ['分钟', 'minutes'],
+      routineHours: ['小时', 'hours'],
+      routineExpression: ['Cron 表达式', 'Cron expression'],
+      routineEnabled: ['运行中', 'Active'],
+      routinePaused: ['已暂停', 'Paused'],
+      routineRun: ['立即运行', 'Run now'],
+      routineDelete: ['删除例程', 'Delete routine'],
+      routineDeleteConfirm: ['删除这个例程？已经跑过的任务会保留。', 'Delete this routine? Finished tasks are kept.'],
+      routineCreate: ['创建', 'Create'],
+      routineSave: ['保存', 'Save'],
+      routineSaveRun: ['保存并运行', 'Save & run'],
+      routineSaved: ['例程已保存', 'Routine saved'],
+      routineDeleted: ['例程已删除', 'Routine deleted'],
+      routineRunning: ['已开始', 'Started'],
+      routineNext: ['下次', 'Next'],
+      routineNoSchedule: ['未排期', 'Unscheduled'],
+      routineError: ['例程操作失败', 'Routine action failed'],
+      routineNameRequired: ['请填写名称', 'Enter a name'],
+      routinePromptRequired: ['请填写执行内容', 'Enter what to run'],
+      routineEveryHint: ['至少 1 分钟', 'At least one minute'],
+      dailyAt: ['每天 {time}', 'Daily {time}'],
+      weeklyAt: ['每周 {days} {time}', 'Weekly {days} {time}'],
+      everyMinutes: ['每 {n} 分钟', 'Every {n} min'],
+      everyHours: ['每 {n} 小时', 'Every {n} h'],
+      cronAt: ['Cron {expression}', 'Cron {expression}'],
+      lastRun: ['上次 {when}', 'Last run {when}'],
+      neverRun: ['还没跑过', 'Never run'],
+      weekday1: ['一', 'Mon'],
+      weekday2: ['二', 'Tue'],
+      weekday3: ['三', 'Wed'],
+      weekday4: ['四', 'Thu'],
+      weekday5: ['五', 'Fri'],
+      weekday6: ['六', 'Sat'],
+      weekday7: ['日', 'Sun'],
+      botCount: ['{n} 个 Bot', '{n} bots'],
+      taskRoutine: ['例行', 'Routine'],
+      memoryTitle: ['长期记忆', 'Long-term memory'],
+      memoryHint: [
+        'DSH 会把这页内容带进每次任务。写下你的偏好、项目背景和常用流程。',
+        'DSH carries this page into every task. Write your preferences, project context, and recurring workflows.',
+      ],
+      saveMemory: ['保存记忆', 'Save memory'],
+      memorySaved: ['记忆已保存', 'Memory saved'],
+      memoryEmpty: ['还没有记忆。', 'No memory yet.'],
+      stats: ['本次任务', 'This task'],
+      turns: ['轮次', 'Turns'],
+      tools: ['工具', 'Tools'],
+      tokens: ['Tokens', 'Tokens'],
+      elapsed: ['耗时', 'Elapsed'],
+      model: ['模型', 'Model'],
+      loading: ['正在连接本机…', 'Connecting to this machine…'],
+      backendDown: ['后端未就绪', 'Backend not ready'],
+      backendHint: ['请确认插件已启用，然后刷新页面。', 'Make sure the plugin is enabled, then refresh the page.'],
+      reload: ['重试', 'Retry'],
+      offlineBanner: ['与 DSH Bot 的连接断开了。', 'Connection to DSH Bot was interrupted.'],
+      taskRunning: ['执行中', 'Running'],
+      taskIdle: ['待命', 'Ready'],
+      openComputer: ['电脑', 'Computer'],
+      closeComputer: ['收起', 'Hide'],
+      memorySaveFailed: ['保存失败', 'Save failed'],
+      memoryLoadFailed: ['记忆读取失败', 'Could not load memory'],
+      memoryRetry: ['重新读取', 'Reload'],
+      sendFailed: ['发送失败', 'Send failed'],
+      uploadLimit: ['每条消息最多 8 个附件', 'Up to 8 files per message'],
+      newTaskFailed: ['新建任务失败', 'Could not create task'],
+      resetFailed: ['重建失败', 'Rebuild failed'],
+      notifTitle: ['DSH 回来了', 'DSH is back'],
+      notifBody: ['任务已完成，回来看看。', 'The task is finished.'],
+      connectFailed: ['无法获取屏幕', 'Screen capture failed'],
+      scrollBottom: ['回到最新', 'Jump to latest'],
+      contextWindow: ['上下文', 'Context'],
+      memoryPath: ['记忆文件', 'Memory file'],
+      copiedPath: ['路径已复制', 'Path copied'],
+      sessionLabel: ['SESSION', 'SESSION'],
+      localLabel: ['LOCAL', 'LOCAL'],
+      refresh: ['刷新', 'Refresh'],
+      lastUpdated: ['更新于', 'Updated'],
+      voiceOn: ['语音开', 'Voice on'],
+      voiceOff: ['语音关', 'Voice off'],
+      runLog: ['动作日志', 'Run log'],
+      currentTool: ['当前工具', 'Current tool'],
+      diskFree: ['可用', 'free'],
+      appCount: ['{n} 个窗口', '{n} windows'],
+      botStatus: ['本机代理', 'Local agent'],
+      taskMenu: ['任务菜单', 'Task menu'],
+      confirm: ['确认', 'Confirm'],
+      cancel: ['取消', 'Cancel'],
+      discardChanges: ['有未保存的修改，确定关闭？', 'Discard unsaved changes?'],
+      close: ['关闭', 'Close'],
+      open: ['打开', 'Open'],
+      collapse: ['收起', 'Collapse'],
+      expand: ['展开', 'Expand'],
+      noPreview: ['暂无预览', 'No preview'],
+      clickRefresh: ['点击刷新', 'Click to refresh'],
+      noScreen: ['未连接', 'Not connected'],
+      voice: ['语音', 'Voice'],
+      fullAccess: ['本机权限', 'Local access'],
+      adminMode: ['管理员权限', 'Administrator'],
+      adminModeHint: [
+        '该 Bot 有管理员权限，系统级操作会直接执行；可在 Bot 编辑里改回标准权限。',
+        'This bot has administrator rights and system-level operations run directly. Switch it back to Standard in the bot editor if needed.',
+      ],
+      system: ['系统', 'System'],
+      host: ['主机', 'Host'],
+      user: ['用户', 'User'],
+      modelAuto: ['自动', 'Auto'],
+      threadEmpty: ['这个任务还没有消息。', 'No messages in this task yet.'],
+      steerHint: ['发送将即时插入当前步骤', 'Sends into the current step'],
+      queueHint: ['发送将排到下一轮', 'Queues for the next turn'],
+      waitingFirst: ['等待你的第一句话', 'Waiting for your first sentence'],
+      botOnline: ['在线', 'Online'],
+      modelLabel: ['模型', 'Model'],
+      apiError: ['请求失败', 'Request failed'],
+      sessionReset: ['会话已重建', 'Session rebuilt'],
+      menu: ['菜单', 'Menu'],
+      sendHint: ['Ctrl / Cmd + Enter 也可发送', 'Ctrl / Cmd + Enter also sends'],
+      template: ['模板', 'Templates'],
+      templateTitle: ['任务模板', 'Task templates'],
+      templateHomework: ['网页作业', 'Web homework'],
+      templateHomeworkPrompt: [
+        '打开作业页面 <粘贴作业 URL>。先核对页面和题目，逐题给出解题思路和建议答案。在授权范围内填写练习并检查结果。提交前让我确认，遇到考试和监考页面停止。',
+        'Open the practice page <paste assignment URL>. Explain each problem, suggest answers and check authorized edits. Ask me before submitting. Stop at exams and proctored pages.',
+      ],
+      templateRead: ['网页速读', 'Web digest'],
+      templateReadPrompt: [
+        '阅读 <URL> 的正文，优先读取页面文字或窗口控件。输出 5 条要点、关键数据和原文出处。不要截图。',
+        'Read the text or accessible controls at <URL>. Return five key points, key figures and their sources. Do not capture images.',
+      ],
+      templateCleanup: ['磁盘清理', 'Disk cleanup'],
+      templateCleanupPrompt: [
+        '只盘点 C 盘和 E 盘的空间、缓存、旧备份、回收站和重复文件，输出可清理清单与预计释放空间；不要删除任何文件，等我确认。',
+        'Only inventory C: and E: for space, caches, old backups, recycle bin and duplicates. Output a cleanup list and estimated reclaim; delete nothing until I confirm.',
+      ],
+      templateReview: ['今日复盘', 'Daily review'],
+      templateReviewPrompt: [
+        '汇总最近 24 小时团队各 Bot 的运行记录：完成了什么、失败/中断了什么、下一步建议。不要重新执行任务。',
+        'Summarize the team runs from the last 24 hours: what completed, what failed or was interrupted, and next actions. Do not re-run tasks.',
+      ],
+      templateResearch: ['深度调研', 'Deep research'],
+      templateResearchPrompt: [
+        '对 <主题> 做一次深度调研：先列 3 个关键问题，用 web_search 找至少 4 个独立来源，交叉验证并标注冲突；把带链接、日期和结论的报告写到 report/research-<日期>.md，最后给出 5 条可执行建议。不要编造来源。',
+        'Research <topic>: list 3 key questions, search at least 4 independent sources with web_search, cross-check and flag conflicts, then write a linked report to report/research-<date>.md with dates, conclusions and 5 actionable recommendations. Never invent sources.',
+      ],
+      templateWorkbench: ['隔离工作台', 'Isolated workbench'],
+      templateWorkbenchPrompt: [
+        '用 python scripts/sandbox.py status 检查本机隔离方式；用 create --name <任务名> [--copy <路径>] 建一个工作台，open --name <任务名> 打开。之后的实验只在工作台里做，结束报告 workspace/profile 路径和改动，不要动日常浏览器资料。',
+        'Run python scripts/sandbox.py status, create a workbench with create --name <task> [--copy <path>], then open --name <task>. Do experiments only inside that workbench and report the workspace/profile paths; do not touch the everyday browser profile.',
+      ],
+      templateOcr: ['看图 / OCR', 'Image / OCR'],
+      templateOcrPrompt: [
+        '从 <应用> 的 <窗口> 提取文字。先读控件，仍有缺失时只读取这个窗口的图像，保留标题、数字和原有顺序，标记看不清的部分。只读，不修改。',
+        'Extract text from <app> in <window>. Read its controls first. If needed, capture only this window. Preserve headings, numbers and order. Flag uncertain text and make no changes.',
+      ],
+      templateCheckup: ['电脑体检', 'PC checkup'],
+      templateCheckupPrompt: [
+        '只读检查本机的剩余磁盘空间、内存、CPU 和启动项。汇总指标并给出建议，不截图、不改设置、不删除文件。',
+        'Check disk space, memory, CPU and startup entries. Summarize the figures and recommend next steps. Do not capture images, modify settings or delete files.',
+      ],
+      templatePpt: ['做 PPT', 'Make a deck'],
+      templatePptPrompt: [
+        '为 <主题> 做一份真正可用的 PPT：先确认受众、页数、风格（midnight/warm/mono/aurora/ember），然后用 python scripts/studio.py ppt --out <路径.pptx> --spec <spec.json> 生成；spec 至少包含 title、subtitle、theme、slides（bullets/stats/quote/section）。生成后只检查页数和文件存在，不要检查 XML/字体/形状几何，不要寻找 LibreOffice；通过就立即汇报路径和每页要点。',
+        'Build a real PPT about <topic>: confirm audience, slide count and theme (midnight/warm/mono/aurora/ember), then run python scripts/studio.py ppt --out <deck.pptx> --spec <spec.json>; spec needs title, subtitle, theme and slides (bullets/stats/quote/section). After generation only verify page count and that the file exists—do not inspect XML/fonts/shape geometry or hunt for LibreOffice. Return the path and per-slide points immediately.',
+      ],
+      templateDoc: ['写文档', 'Write a document'],
+      templateDocPrompt: [
+        '把 <主题/素材> 写成 docx：先整理 Markdown（标题、段落、表格、列表），再用 python scripts/studio.py doc --out <路径.docx> --markdown <文件.md> 生成；检查标题、表格和段落，给我文件路径和 3 条修改建议。',
+        'Turn <topic/material> into a DOCX: prepare Markdown first, then run python scripts/studio.py doc --out <report.docx> --markdown <report.md>. Verify headings, tables and paragraphs; return the path and 3 revision suggestions.',
+      ],
+      templateSheet: ['做表格', 'Make a sheet'],
+      templateSheetPrompt: [
+        '把 <数据/CSV> 做成带样式的 xlsx：先整理 CSV 或 JSON，再用 python scripts/studio.py sheet --out <路径.xlsx> --csv <文件.csv> --title <标题> 生成；检查行数、表头、数字格式和图表，给我文件路径与数据摘要。',
+        'Turn <data/CSV> into a styled XLSX: prepare CSV/JSON, then run python scripts/studio.py sheet --out <data.xlsx> --csv <data.csv> --title <title>. Verify row count, header, number formats and chart; return the path and a short data summary.',
+      ],
+      templateGame: ['做小游戏', 'Make a game'],
+      templateGamePrompt: [
+        '做一个可直接玩的单文件 HTML 小游戏：用 python scripts/studio.py game --out <路径.html> --kind snake|memory|runner --title <标题> 生成；然后打开检查，给我玩法、操作键和文件路径。需要更多关卡/美术/音效时在生成物上继续迭代。',
+        'Build a playable single-file HTML game: run python scripts/studio.py game --out <game.html> --kind snake|memory|runner --title <title>, then open and verify it. Return controls and the path. Iterate on the generated file for levels/art/sound.',
+      ],
+      templateMusic: ['做音乐', 'Make music'],
+      templateMusicPrompt: [
+        '生成一段 <风格：lofi/upbeat/ambient> 的本地音乐：用 python scripts/studio.py music --out <路径.wav> --style <风格> --seconds <秒数> 生成 wav + mid；给出时长、BPM、文件路径。说明这是本地合成，不是云端模型；需要重新编曲就改参数重生成。',
+        'Generate local <style: lofi/upbeat/ambient> music: run python scripts/studio.py music --out <theme.wav> --style <style> --seconds <seconds> to produce WAV + MIDI. Return duration, BPM and path. State that it is local synthesis, not a cloud model; regenerate with new parameters for another arrangement.',
+      ],
+      templateVocational: ['智慧职教 / 刷课', 'Vocational course'],
+      templateVocationalPrompt: [
+        '打开智慧职教课程页 <粘贴 URL>，区分已完成和待学习内容。按顺序查看课程资料和视频，记录进度，练习题给出解析。页面没有变化时先核对状态，遇到登录、考试、监考或交卷时停止。',
+        'Open the course page <URL>. Identify completed and pending lessons. Review materials in order, track progress and explain practice problems. Recheck stalled pages. Stop at sign-in, exams, proctoring or submission.',
+      ],
+      attachment: ['附件', 'Attachment'],
+      attachmentCopy: ['复制路径', 'Copy path'],
+      attachmentCopied: ['已复制', 'Copied'],
+      attachmentPreview: ['预览图片', 'Preview image'],
+      attachmentPrev: ['上一张', 'Previous image'],
+      attachmentNext: ['下一张', 'Next image'],
+      attachmentDownload: ['下载', 'Download'],
+      zoomIn: ['放大', 'Zoom in'],
+      zoomOut: ['缩小', 'Zoom out'],
+      zoomReset: ['重置缩放', 'Reset zoom'],
+      attachmentImages: ['图片', 'Images'],
+      attachmentPdfs: ['PDF', 'PDF'],
+      attachmentSheets: ['表格', 'Sheets'],
+      attachmentCodeFiles: ['代码', 'Code'],
+      attachmentFiles: ['文件', 'Files'],
+      imageRefreshed: ['画面已刷新', 'Preview refreshed'],
+      context: ['上下文', 'Context'],
+      thinkingDone: ['思考完成', 'Thought'],
+      questionKicker: ['需要你拍板', 'DECISION NEEDED'],
+      questionTitle: ['DSH 在等你回答', 'DSH is waiting for you'],
+      questionSubmit: ['提交回答', 'Submit answer'],
+      questionSkip: ['跳过', 'Skip'],
+      questionOther: ['其他 / 自定义', 'Other / custom'],
+      questionMulti: ['可多选', 'Select all that apply'],
+      questionHint: ['回答后它会继续。', 'It will continue after you answer.'],
+      questionSubmitting: ['提交中', 'Submitting'],
+      approvalKicker: ['需要授权', 'APPROVAL NEEDED'],
+      approvalTitle: ['AI 正在等你授权', 'The AI is waiting for your approval'],
+      approvalAllow: ['允许一次', 'Allow once'],
+      approvalDeny: ['拒绝', 'Reject'],
+      approvalReason: ['原因', 'Reason'],
+      approvalHint: ['AI 已暂停，不会继续执行；这次决定只影响当前调用。', 'The AI is paused and will not continue; this decision applies to this call only.'],
+      approvalNativeKicker: ['DSH 原生授权', 'DSH APPROVAL'],
+      approvalNativeTitle: ['DSH 正在等你授权', 'DSH is waiting for approval'],
+      approvalNativeHint: [
+        '授权弹窗在 DSH 主界面左侧会话里，Bot 不能代点。请回到 DSH 处理，或先停止任务。',
+        'The approval popup is in the DSH session list on the left; the Bot cannot answer it. Return to DSH to decide, or stop this task.',
+      ],
+      approvalNativeOpen: ['回到 DSH 处理', 'Return to DSH'],
+      approvalNativeManual: [
+        '请点左上角「新会话」返回 DSH 处理授权，不要刷新页面。',
+        'Click “New chat” at the top-left to return to DSH and handle the approval; do not refresh the page.',
+      ],
+      stoppedByUser: ['你停止了这一轮', 'You stopped this turn'],
+      retryHint: ['让 DSH 继续', 'Let DSH continue'],
+      offlineHint: ['后台没有响应，正在重试…', 'Backend is not answering, retrying…'],
+      memoryPlaceholder: [
+        '例如：\n- 我在 Windows 上工作，常用 PowerShell\n- 项目都在 D:\\projects\n- 回答默认用中文，少客套',
+        'For example:\n- I work on Windows and use PowerShell\n- Projects live in D:\\projects\n- Reply in Chinese, skip the fluff',
+      ],
+      memoryHistory: ['版本历史', 'Version history'],
+      memoryHistoryHint: ['每次保存都会提交一次 Git 版本，可查看差异并回滚。', 'Each save is a Git commit. Inspect the diff or roll back here.'],
+      memoryHistoryEmpty: ['还没有提交记录。保存一次就会生成。', 'No commits yet. Save once to create the first one.'],
+      memoryDiff: ['差异', 'Diff'],
+      memoryRestore: ['恢复这一版', 'Restore this version'],
+      memoryRestored: ['已恢复到所选版本', 'Restored to the selected version'],
+      memoryNoGit: ['本机没有 Git，记忆仍可保存，但不会有历史。', 'Git is not available; memory still saves but without history.'],
+      memoryDirty: ['有未提交修改', 'Uncommitted changes'],
+      tool_bash: ['运行命令', 'Run command'],
+      tool_read: ['读取文件', 'Read file'],
+      tool_write: ['写入文件', 'Write file'],
+      tool_edit: ['修改文件', 'Edit file'],
+      tool_glob: ['扫描文件', 'Scan files'],
+      tool_grep: ['搜索内容', 'Search content'],
+      tool_web_search: ['联网搜索', 'Search web'],
+      tool_web_fetch: ['抓取网页', 'Fetch page'],
+      tool_subagent: ['派出子代理', 'Spawn subagent'],
+      tool_workflow: ['编排工作流', 'Orchestrate'],
+      tool_present: ['交付文件', 'Deliver files'],
+      tool_todo_write: ['更新计划', 'Update plan'],
+      tool_create_goal: ['设定目标', 'Set goal'],
+      tool_update_goal: ['推进目标', 'Advance goal'],
+      tool_ask_user_question: ['询问你', 'Ask you'],
+      tool_bot_ask: ['等你决定', 'Decision needed'],
+      tool_skill: ['加载技能', 'Load skill'],
+      tool_read_image: ['查看图片', 'View image'],
+      tool_job_output: ['读取后台任务', 'Read job'],
+      tool_job_list: ['查看后台任务', 'List jobs'],
+      tool_send_message: ['联系子代理', 'Message subagent'],
+      tool_terminal_open: ['打开终端', 'Open terminal'],
+      tool_terminal_read: ['读取终端', 'Read terminal'],
+      tool_run_code: ['执行代码', 'Run code'],
+      tool_exit_plan_mode: ['退出计划模式', 'Exit plan mode'],
+      tool_cordis_inspect_query: ['检查运行时', 'Inspect runtime'],
+      tool_schedule_create: ['创建定时任务', 'Schedule task'],
+      tool_default: ['执行工具', 'Run tool'],
+      group: ['群聊', 'Group'],
+      groups: ['群聊', 'Groups'],
+      newGroup: ['新建群聊', 'New group'],
+      editGroup: ['群聊设置', 'Group settings'],
+      groupName: ['群名称', 'Group name'],
+      groupNamePlaceholder: ['例如：增长复盘、网站上线', 'e.g. Growth review, Site launch'],
+      groupMembers: ['成员（至少 2 位）', 'Members (at least 2)'],
+      groupCreate: ['建群', 'Create group'],
+      groupSave: ['保存', 'Save'],
+      groupSaving: ['保存中', 'Saving'],
+      groupDelete: ['删除群聊', 'Delete group'],
+      groupDeleteConfirm: ['删除这个群聊？成员各自的会话历史会一起移除。', 'Delete this group? Member sessions and their history will be removed.'],
+      groupMinMembers: ['至少选 2 位成员', 'Pick at least 2 members'],
+      groupHint: ['不 @ 时按下面的消息路由；@ 名字只发给他。', 'When not @-mentioned, use the routing below; @name sends only to that member.'],
+      groupRouting: ['消息路由', 'Message routing'],
+      groupRoutingAll: ['全员：不 @ 时所有成员都回复', 'Everyone: all members reply when not mentioned'],
+      groupRoutingLeader: ['群主：不 @ 时先由群主处理，可派活', 'Leader: leader handles first and can delegate'],
+      groupRoutingHint: ['群主模式更安静；需要全员讨论时使用 @all。', 'Leader mode is quieter; use @all when you want a full discussion.'],
+      groupMembersCount: ['{n} 位成员', '{n} members'],
+      groupMentionAll: ['全员', 'everyone'],
+      groupEmpty: ['群里还没有消息', 'No messages in this group yet'],
+      groupWelcome: ['发一句话，@ 谁谁答。', 'Say something, @ whoever should answer.'],
+      groupCreated: ['群聊已创建', 'Group created'],
+      groupUpdated: ['群聊已更新', 'Group updated'],
+      groupDeleted: ['群聊已删除', 'Group deleted'],
+      speaker: ['成员', 'Member'],
+      atMember: ['@ 成员', '@ member'],
+      tool_bot_dispatch: ['派活给成员', 'Dispatch to member'],
+      role: ['团队角色', 'Team role'],
+      roleMember: ['队员', 'Member'],
+      roleLead: ['老大（可给队员派活）', 'Lead (can delegate)'],
+      roleHint: ['老大只跟你对话，把任务派给队员；队员在各自会话里执行，结果自动回到老大。', 'The lead is the only bot you talk to; it delegates to members and receives their reports.'],
+      botEffort: ['思考强度', 'Reasoning effort'],
+      botEffortAuto: ['跟随默认', 'Follow default'],
+      botEffortHint: [
+        '跟随默认会使用 DSH 当前选择。指定模型对新会话生效。思考强度默认老大 max，队员 high。',
+        'Follow the DSH default or choose a model for new sessions. Effort defaults to max for leads and high for members.',
+      ],
+      teamTemplate: ['添加专家', 'Add specialist'],
+      teamTemplateConfirm: [
+        '建立/刷新团队模板？会创建或补全「老大 / 磁盘清理 / 大学事务」三个 Bot，不会覆盖你改过的设定。',
+        'Create or refresh the team template? Adds Boss / Disk cleanup / University bots; existing edits are kept.',
+      ],
+      teamTemplateDone: ['团队已就绪：直接和老大对话就行', 'Team is ready — just talk to the Boss'],
+      teamTemplateFailed: ['建立团队失败', 'Could not set up the team'],
+      assignmentTo: ['已派给', 'Delegated to'],
+      assignmentRunning: ['进行中', 'Running'],
+      assignmentDone: ['已完成', 'Done'],
+      assignmentFailed: ['失败', 'Failed'],
+      assignmentAborted: ['已中断', 'Aborted'],
+      assignmentSummary: ['结果', 'Result'],
+      assignmentStats: ['{steps} 步 · {duration} · {tokens}', '{steps} steps · {duration} · {tokens}'],
+      assignmentRetried: ['已重新派活，回执会回到这里', 'Delegation retried; its receipt will return here'],
+      assignmentRetryCount: ['第 {n} 次重试', 'Retry {n}'],
+      hireMember: ['新成员', 'New member'],
+    })) {
+      COPY.zh[key] = zh
+      COPY.en[key] = en
     }
 
     const TOOL_KEYS = {
@@ -1645,7 +989,7 @@ window.__ModuleLoader__.load({
       help: ['M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18', 'M9.5 9a2.5 2.5 0 1 1 4.3 1.7c-.8.7-1.8 1.2-1.8 2.8', 'M12 17h.01'],
     }
 
-    function Icon({ name, size = 18, strokeWidth = 1.6 }) {
+    const Icon = React.memo(function Icon({ name, size = 18, strokeWidth = 1.6 }) {
       const paths = ICONS[name] || ICONS.dots
       return h(
         'svg',
@@ -1663,10 +1007,10 @@ window.__ModuleLoader__.load({
         },
         paths.map((d, index) => h('path', { key: index, d })),
       )
-    }
+    })
 
     // A small, self-contained mark. No remote assets, fonts or animation loop.
-    function Orb({ size = 48, working = false, className = '' }) {
+    const Orb = React.memo(function Orb({ size = 48, working = false, className = '' }) {
       return h('svg', {
         viewBox: '0 0 80 80', width: size, height: size, focusable: false, 'aria-hidden': true,
         className: `gb-orb${working ? ' is-working' : ''}${className ? ` ${className}` : ''}`,
@@ -1684,11 +1028,7 @@ window.__ModuleLoader__.load({
           h('path', { d: 'M29 39v6m19-6v6', className: 'gb-orb-eyes', stroke: 'var(--gb-lamp)', strokeWidth: 5.2, strokeLinecap: 'round' }),
         ),
       )
-    }
-
-    function Gooey({ children, className = '' }) {
-      return h('div', { className: `gb-gooey ${className}`.trim() }, children)
-    }
+    })
 
     function interpolate(template, params) {
       if (!params) return template
@@ -1848,40 +1188,11 @@ window.__ModuleLoader__.load({
       return parts
     }
 
-    function baseName(value) {
-      if (typeof value !== 'string') return ''
-      const parts = value.split(/[\\/]/)
-      return parts[parts.length - 1] || value
-    }
-
-    function firstLine(value) {
-      return String(value || '').split('\n')[0].slice(0, 120)
-    }
-
     function toolLabel(name, t) {
       if (name === 'cua-app-access') return t('desktopApp')
       if (name === 'cua-system-input') return t('desktopInput')
       if (name === 'cua' || name === 'cua_run_code') return t('desktop')
       return t(TOOL_KEYS[name] || 'tool_default')
-    }
-
-    function toolTarget(name, args, t) {
-      if (!args || typeof args !== 'object') return ''
-      if (args.command) return firstLine(args.command)
-      if (args.file_path) return baseName(args.file_path)
-      if (args.path) return baseName(args.path)
-      if (args.query) return truncateText(args.query, 80)
-      if (args.url) {
-        try {
-          return new URL(args.url).host
-        } catch {
-          return truncateText(args.url, 80)
-        }
-      }
-      if (args.description) return truncateText(args.description, 80)
-      if (args.prompt) return truncateText(args.prompt, 80)
-      if (args.text) return truncateText(args.text, 80)
-      return ''
     }
 
     function toolIntent(item, t) {
@@ -1914,6 +1225,16 @@ window.__ModuleLoader__.load({
         return t(`tool_${name}`)
       }
       return toolLabel(name, t)
+    }
+
+    function downloadMarkdown(data, fallback) {
+      const blob = new Blob([data.markdown || ''], { type: 'text/markdown;charset=utf-8' })
+      const url = URL.createObjectURL(blob)
+      const anchor = document.createElement('a')
+      anchor.href = url
+      anchor.download = data.filename || fallback
+      anchor.click()
+      setTimeout(() => URL.revokeObjectURL(url), 2_000)
     }
 
     async function copyText(text) {
@@ -2120,17 +1441,11 @@ window.__ModuleLoader__.load({
           setTimeout(() => setCopied(false), 1600)
         }
       }
-      return h(
-        'div',
-        { className: 'gb-codeblock' },
-        h(
-          'div',
-          { className: 'gb-codeblock-head' },
+      return div('gb-codeblock',
+        div('gb-codeblock-head',
           h('span', null, lang || 'code'),
-          h(
-            'button',
-            { type: 'button', className: 'gb-code-copy', onClick: onCopy, title: t('copy') },
-            h(Icon, { name: 'copy', size: 13 }),
+          button({ className: 'gb-code-copy', onClick: onCopy, title: t('copy') },
+            renderIcon('copy', 13),
             h('span', null, copied ? t('copied') : t('copy')),
           ),
         ),
@@ -2139,12 +1454,10 @@ window.__ModuleLoader__.load({
     }
 
     function EmptyState({ icon = 'file', title, hint, children, className = '' }) {
-      return h(
-        'div',
-        { className: `gb-team-empty${className ? ` ${className}` : ''}` },
-        h(Icon, { name: icon, size: 22 }),
+      return div(`gb-team-empty${className ? ` ${className}` : ''}`,
+        renderIcon(icon, 22),
         title ? h('b', { className: 'gb-empty-title' }, title) : null,
-        hint ? h('span', { className: 'gb-empty-hint' }, hint) : null,
+        hint ? span('gb-empty-hint', hint) : null,
         children || null,
       )
     }
@@ -2233,65 +1546,48 @@ window.__ModuleLoader__.load({
               if (event.target === event.currentTarget) setPreviewIndex(-1)
             },
           },
-          h(
-            'span',
-            { className: 'gb-attachment-lightbox-count' },
+          span('gb-attachment-lightbox-count',
             `${previewIndex + 1} / ${imageItems.length}`,
           ),
           imageItems.length > 1
-            ? h(
-                'button',
-                {
-                  type: 'button',
-                  className: 'gb-attachment-lightbox-nav is-prev',
-                  onClick: (event) => {
-                    event.stopPropagation()
-                    movePreview(-1)
-                  },
-                  'aria-label': t('attachmentPrev'),
+            ? button({
+                className: 'gb-attachment-lightbox-nav is-prev',
+                onClick: (event) => {
+                  event.stopPropagation()
+                  movePreview(-1)
                 },
-                h(Icon, { name: 'chevronLeft', size: 22 }),
+                'aria-label': t('attachmentPrev'),
+              },
+                renderIcon('chevronLeft', 22),
               )
             : null,
           imageItems.length > 1
-            ? h(
-                'button',
-                {
-                  type: 'button',
-                  className: 'gb-attachment-lightbox-nav is-next',
-                  onClick: (event) => {
-                    event.stopPropagation()
-                    movePreview(1)
-                  },
-                  'aria-label': t('attachmentNext'),
+            ? button({
+                className: 'gb-attachment-lightbox-nav is-next',
+                onClick: (event) => {
+                  event.stopPropagation()
+                  movePreview(1)
                 },
-                h(Icon, { name: 'chevronRight', size: 22 }),
+                'aria-label': t('attachmentNext'),
+              },
+                renderIcon('chevronRight', 22),
               )
             : null,
-          h(
-            'div',
-            { className: 'gb-attachment-lightbox-zoom' },
-            h(
-              'button',
-              { type: 'button', onClick: () => changeZoom(-0.25), 'aria-label': t('zoomOut') },
+          div('gb-attachment-lightbox-zoom',
+            button({ onClick: () => changeZoom(-0.25), 'aria-label': t('zoomOut') },
               '−',
             ),
             h('span', null, `${Math.round(zoom * 100)}%`),
-            h(
-              'button',
-              { type: 'button', onClick: () => changeZoom(0.25), 'aria-label': t('zoomIn') },
+            button({ onClick: () => changeZoom(0.25), 'aria-label': t('zoomIn') },
               '+',
             ),
-            h(
-              'button',
-              {
-                type: 'button',
-                onClick: () => {
-                  setZoom(1)
-                  setPan({ x: 0, y: 0 })
-                },
-                'aria-label': t('zoomReset'),
+            button({
+              onClick: () => {
+                setZoom(1)
+                setPan({ x: 0, y: 0 })
               },
+              'aria-label': t('zoomReset'),
+            },
               t('zoomReset'),
             ),
           ),
@@ -2349,19 +1645,16 @@ window.__ModuleLoader__.load({
               onClick: (event) => event.stopPropagation(),
               'aria-label': `${t('attachmentDownload')}: ${preview.name}`,
             },
-            h(Icon, { name: 'arrowDown', size: 15 }),
+            renderIcon('arrowDown', 15),
             h('span', null, t('attachmentDownload')),
           ),
-          h(
-            'button',
-            {
-              type: 'button',
-              ref: closeRef,
-              className: 'gb-attachment-lightbox-close',
-              onClick: () => setPreviewIndex(-1),
-              'aria-label': t('close'),
-            },
-            h(Icon, { name: 'close', size: 18 }),
+          button({
+            ref: closeRef,
+            className: 'gb-attachment-lightbox-close',
+            onClick: () => setPreviewIndex(-1),
+            'aria-label': t('close'),
+          },
+            renderIcon('close', 18),
             h('span', null, t('close')),
           ),
         )
@@ -2397,11 +1690,9 @@ window.__ModuleLoader__.load({
               'div',
               { className: 'gb-attachment-group', key: group.kind },
               attachmentGroups.length > 1
-                ? h('span', { className: 'gb-attachment-group-label' }, `${t(group.label)} · ${group.items.length}`)
+                ? span('gb-attachment-group-label', `${t(group.label)} · ${group.items.length}`)
                 : null,
-              h(
-                'div',
-                { className: 'gb-attachment-group-row' },
+              div('gb-attachment-group-row',
                 group.items.map((item, index) =>
                   (() => {
                     const fileName = String(item.path || '').split(/[\\/]/).pop() || item.name
@@ -2409,21 +1700,18 @@ window.__ModuleLoader__.load({
                     return h(
                       'div',
                       { key: `${item.path}-${index}`, className: 'gb-attachment', title: item.path },
-                      h(
-                        'button',
-                        {
-                          type: 'button',
-                          className: 'gb-attachment-main',
-                          'aria-label': isImage ? `${t('attachmentPreview')}: ${item.name}` : `${t('attachmentCopy')}: ${item.name}`,
-                          onClick: () => {
-                            if (!isImage) {
-                              copy(item)
-                              return
-                            }
-                            const imageIndex = imageItems.findIndex((image) => image.path === item.path)
-                            setPreviewIndex(imageIndex >= 0 ? imageIndex : 0)
-                          },
+                      button({
+                        className: 'gb-attachment-main',
+                        'aria-label': isImage ? `${t('attachmentPreview')}: ${item.name}` : `${t('attachmentCopy')}: ${item.name}`,
+                        onClick: () => {
+                          if (!isImage) {
+                            copy(item)
+                            return
+                          }
+                          const imageIndex = imageItems.findIndex((image) => image.path === item.path)
+                          setPreviewIndex(imageIndex >= 0 ? imageIndex : 0)
                         },
+                      },
                         isImage
                           ? h('img', {
                               className: 'gb-attachment-thumb',
@@ -2431,19 +1719,16 @@ window.__ModuleLoader__.load({
                               alt: '',
                               loading: 'lazy',
                             })
-                          : h(Icon, { name: attachmentIcon(fileName), size: 12 }),
-                        h('span', { className: 'gb-attachment-name' }, item.name),
+                          : renderIcon(attachmentIcon(fileName), 12),
+                        span('gb-attachment-name', item.name),
                       ),
-                      h(
-                        'button',
-                        {
-                          type: 'button',
-                          className: 'gb-attachment-copy',
-                          onClick: () => copy(item),
-                          title: copied === item.path ? t('attachmentCopied') : t('attachmentCopy'),
-                          'aria-label': copied === item.path ? t('attachmentCopied') : t('attachmentCopy'),
-                        },
-                        h(Icon, { name: copied === item.path ? 'check' : 'copy', size: 11 }),
+                      button({
+                        className: 'gb-attachment-copy',
+                        onClick: () => copy(item),
+                        title: copied === item.path ? t('attachmentCopied') : t('attachmentCopy'),
+                        'aria-label': copied === item.path ? t('attachmentCopied') : t('attachmentCopy'),
+                      },
+                        renderIcon(copied === item.path ? 'check' : 'copy', 11),
                       ),
                     )
                   })(),
@@ -2458,9 +1743,7 @@ window.__ModuleLoader__.load({
 
     function Markdown({ text, t }) {
       const blocks = useMemo(() => parseMarkdown(text), [text])
-      return h(
-        'div',
-        { className: 'gb-md' },
+      return div('gb-md',
         blocks.map((block, index) => {
           if (block.type === 'code') {
             return h(CodeBlock, { key: index, code: block.code, lang: block.lang, t })
@@ -2540,10 +1823,8 @@ window.__ModuleLoader__.load({
       return h('span', { className: 'gb-spinner', style: { width: size, height: size }, 'aria-hidden': true })
     }
 
-    function AssistantMessage({ item, t, onSpeak, onQuote, onPin, pinned, voice, hideReasoning = false }) {
-      const [showReasoning, setShowReasoning] = useState(false)
+    const AssistantMessage = React.memo(function AssistantMessage({ item, t, onQuote, onPin, pinned, voice }) {
       const [copied, setCopied] = useState(false)
-      const reasoning = item.reasoning || ''
       const text = item.text || ''
       const speaker = item.speaker || null
       const onCopy = async () => {
@@ -2564,57 +1845,25 @@ window.__ModuleLoader__.load({
       return h(
         'article',
         { className: `gb-assistant${item.streaming ? ' is-streaming' : ''}`, id: item.id ? `gb-msg-${item.id}` : undefined },
-        h(
-          'div',
-          { className: `gb-assistant-avatar${speaker ? ' is-member' : ''}` },
+        div(`gb-assistant-avatar${speaker ? ' is-member' : ''}`,
           speaker
-            ? h('span', { className: 'gb-member-avatar' }, speaker.emoji || '◉')
+            ? span('gb-member-avatar', speaker.emoji || '◉')
             : h(Orb, { size: 32, working: Boolean(item.streaming) }),
         ),
-        h(
-          'div',
-          { className: 'gb-assistant-body' },
-          h(
-            'div',
-            { className: 'gb-assistant-head' },
-            h('span', { className: 'gb-author' }, speaker ? `${speaker.name}` : 'DSH Bot'),
-            h('span', { className: 'gb-sep' }, '·'),
-            h('span', { className: 'gb-time' }, item.streaming ? t('working') : formatClock(item.time)),
-            item.model ? h('span', { className: 'gb-model-tag' }, item.model.replace('deepseek-', 'DS ').replace('mimo-', 'MiMo ').toUpperCase()) : null,
+        div('gb-assistant-body',
+          div('gb-assistant-head',
+            span('gb-author', speaker ? `${speaker.name}` : 'DSH Bot'),
+            span('gb-sep', '·'),
+            span('gb-time', item.streaming ? t('working') : formatClock(item.time)),
+            item.model ? span('gb-model-tag', item.model.replace('deepseek-', 'DS ').replace('mimo-', 'MiMo ').toUpperCase()) : null,
           ),
-          reasoning && !hideReasoning
-            ? h(
-                'div',
-                { className: 'gb-reasoning' },
-                h(
-                  'button',
-                  {
-                    type: 'button',
-                    className: 'gb-reasoning-toggle',
-                    onClick: () => setShowReasoning((value) => !value),
-                    'aria-expanded': showReasoning,
-                  },
-                  h(Icon, { name: showReasoning ? 'chevronDown' : 'chevronRight', size: 13 }),
-                  h('span', null, showReasoning ? t('reasoningHide') : t('reasoning')),
-                  h('span', { className: 'gb-reasoning-count' }, `${reasoning.length} chars`),
-                ),
-                showReasoning
-                  ? h('div', { className: 'gb-reasoning-body' }, reasoning.split('\n').map((line, index) => h('p', { key: index }, line)))
-                  : null,
-              )
-            : null,
           item.quote
-            ? h(
-                'button',
-                {
-                  type: 'button',
-                  className: 'gb-quote',
-                  onClick: jumpToQuote,
-                  title: t('quoteJump'),
-                },
-                h(
-                  'span',
-                  { className: 'gb-quote-author' },
+            ? button({
+                className: 'gb-quote',
+                onClick: jumpToQuote,
+                title: t('quoteJump'),
+              },
+                span('gb-quote-author',
                   item.quote.name ? `@${item.quote.name}` : t('replyYou'),
                 ),
                 h('p', null, item.quote.text),
@@ -2623,9 +1872,7 @@ window.__ModuleLoader__.load({
           text
             ? h(Markdown, { text, t })
             : item.streaming
-              ? h(
-                  'div',
-                  { className: 'gb-typing' },
+              ? div('gb-typing',
                   h('span', null),
                   h('span', null),
                   h('span', null),
@@ -2634,50 +1881,39 @@ window.__ModuleLoader__.load({
           item.streaming && text
             ? h('span', { className: 'gb-cursor', 'aria-hidden': true })
             : null,
-          h(
-            'div',
-            { className: 'gb-message-tools' },
+          div('gb-message-tools',
             text
-              ? h(
-                  'button',
-                  { type: 'button', className: 'gb-ghost-btn', onClick: onCopy, title: t('copy') },
-                  h(Icon, { name: 'copy', size: 13 }),
+              ? button({ className: 'gb-ghost-btn', onClick: onCopy, title: t('copy') },
+                  renderIcon('copy', 13),
                   h('span', null, copied ? t('copied') : t('copy')),
                 )
               : null,
             text
-              ? h(
-                  'button',
-                  { type: 'button', className: 'gb-ghost-btn', onClick: () => onSpeak(text), title: t('speak') },
-                  h(Icon, { name: voice ? 'speakerOff' : 'speaker', size: 13 }),
+              ? button({ className: 'gb-ghost-btn', onClick: () => speakText(text, t), title: t('speak') },
+                  renderIcon(voice ? 'speakerOff' : 'speaker', 13),
                   h('span', null, t('speak')),
                 )
               : null,
             text && onQuote
-              ? h(
-                  'button',
-                  { type: 'button', className: 'gb-ghost-btn', onClick: () => onQuote(item), title: t('quote') },
-                  h(Icon, { name: 'quote', size: 13 }),
+              ? button({ className: 'gb-ghost-btn', onClick: () => onQuote(item), title: t('quote') },
+                  renderIcon('quote', 13),
                   h('span', null, t('quote')),
                 )
               : null,
             text && onPin
-              ? h(
-                  'button',
-                  {
-                    type: 'button',
-                    className: 'gb-ghost-btn',
-                    onClick: () => onPin(item),
-                    title: pinned ? t('unpinMessage') : t('pinMessage'),
-                  },
-                  h(Icon, { name: 'pin', size: 13 }),
+              ? button({
+                  className: 'gb-ghost-btn',
+                  onClick: () => onPin(item),
+                  title: pinned ? t('unpinMessage') : t('pinMessage'),
+                },
+                  renderIcon('pin', 13),
                   h('span', null, pinned ? t('unpinMessage') : t('pinMessage')),
                 )
               : null,
           ),
         ),
       )
-    }
+    })
 
     function userAttachmentView(raw) {
       const text = String(raw || '')
@@ -2694,21 +1930,15 @@ window.__ModuleLoader__.load({
       return { body: lines.slice(0, start).join('\n').trim(), items }
     }
 
-    function UserMessage({ item, pending, t }) {
+    const UserMessage = React.memo(function UserMessage({ item, pending, t }) {
       const attachmentView = userAttachmentView(item.text)
       return h(
         'div',
         { className: `gb-user${pending ? ' is-pending' : ''}`, id: item.id ? `gb-msg-${item.id}` : undefined },
-        h(
-          'div',
-          { className: 'gb-user-bubble' },
+        div('gb-user-bubble',
           item.quote
-            ? h(
-                'div',
-                { className: 'gb-quote gb-quote-static' },
-                h(
-                  'span',
-                  { className: 'gb-quote-author' },
+            ? div('gb-quote gb-quote-static',
+                span('gb-quote-author',
                   item.quote.name ? `@${item.quote.name}` : t('replyYou'),
                 ),
                 h('p', null, item.quote.text),
@@ -2716,70 +1946,52 @@ window.__ModuleLoader__.load({
             : null,
           attachmentView
             ? attachmentView.body
-              ? h('div', { className: 'gb-user-text' }, attachmentView.body)
+              ? div('gb-user-text', attachmentView.body)
               : null
-            : h('div', { className: 'gb-user-text' }, item.text),
+            : div('gb-user-text', item.text),
           attachmentView ? h(AttachmentCards, { items: attachmentView.items, t }) : null,
-          h(
-            'div',
-            { className: 'gb-user-meta' },
+          div('gb-user-meta',
             pending ? h(Spinner, { size: 10 }) : null,
             h('span', null, pending ? t('sending') : formatClock(item.time)),
           ),
         ),
       )
-    }
+    })
 
     function ActivityRow({ item, t, open, onToggle }) {
       const label = toolIntent(item, t)
       const status = item.status || 'running'
-      return h(
-        'div',
-        { className: `gb-act${open ? ' is-open' : ''}` },
-        h(
-          'button',
-          { type: 'button', className: 'gb-act-row', onClick: onToggle, 'aria-expanded': open },
-          h(
-            'span',
-            { className: `gb-act-icon is-${status}` },
+      return div(`gb-act${open ? ' is-open' : ''}`,
+        button({ className: 'gb-act-row', onClick: onToggle, 'aria-expanded': open },
+          span(`gb-act-icon is-${status}`,
             status === 'running'
               ? h(Spinner, { size: 12 })
-              : h(Icon, { name: status === 'error' ? 'alert' : status === 'stopped' ? 'stop' : 'check', size: 12 }),
+              : renderIcon(status === 'error' ? 'alert' : status === 'stopped' ? 'stop' : 'check', 12),
           ),
-          h(
-            'span',
-            { className: 'gb-act-main' },
-            h('span', { className: 'gb-act-label' }, label),
+          span('gb-act-main',
+            span('gb-act-label', label),
           ),
-          item.durationMs ? h('span', { className: 'gb-act-duration' }, formatDuration(item.durationMs)) : null,
-          h(Icon, { name: open ? 'chevronDown' : 'chevronRight', size: 12 }),
+          item.durationMs ? span('gb-act-duration', formatDuration(item.durationMs)) : null,
+          renderIcon(open ? 'chevronDown' : 'chevronRight', 12),
         ),
         open
-          ? h(
-              'div',
-              { className: 'gb-act-detail' },
-              h('div', { className: 'gb-act-kicker' }, t('technicalDetails')),
+          ? div('gb-act-detail',
+              div('gb-act-kicker', t('technicalDetails')),
               item.argsRaw
-                ? h(
-                    'div',
-                    { className: 'gb-act-section' },
-                    h('div', { className: 'gb-act-kicker' }, 'INPUT'),
+                ? div('gb-act-section',
+                    div('gb-act-kicker', 'INPUT'),
                     h('pre', null, item.argsRaw),
                   )
                 : null,
               item.result
-                ? h(
-                    'div',
-                    { className: 'gb-act-section' },
-                    h('div', { className: 'gb-act-kicker' }, 'OUTPUT'),
+                ? div('gb-act-section',
+                    div('gb-act-kicker', 'OUTPUT'),
                     h('pre', null, truncateText(item.result, 2400)),
                   )
                 : null,
               item.error
-                ? h(
-                    'div',
-                    { className: 'gb-act-section is-error' },
-                    h('div', { className: 'gb-act-kicker' }, 'ERROR'),
+                ? div('gb-act-section is-error',
+                    div('gb-act-kicker', 'ERROR'),
                     h('pre', null, `${item.error.name || ''} ${item.error.code || ''}\n${item.error.reason || ''}`.trim()),
                   )
                 : null,
@@ -2795,34 +2007,25 @@ window.__ModuleLoader__.load({
       const failed = items.some((item) => item.status === 'error')
       const total = items.reduce((sum, item) => sum + (Number(item.durationMs) || 0), 0)
       const speaker = items[0]?.speaker || null
-      return h(
-        'div',
-        { className: `gb-run${running ? ' is-running' : ''}${failed ? ' is-failed' : ''}${speaker ? ' is-member' : ''}` },
-        h(
-          'button',
-          {
-            type: 'button',
-            className: 'gb-run-head',
-            onClick: () => setExpanded((value) => !value),
-            'aria-expanded': expanded,
-          },
+      return div(`gb-run${running ? ' is-running' : ''}${failed ? ' is-failed' : ''}${speaker ? ' is-member' : ''}`,
+        button({
+          className: 'gb-run-head',
+          onClick: () => setExpanded((value) => !value),
+          'aria-expanded': expanded,
+        },
           speaker
-            ? h('span', { className: 'gb-run-speaker' }, h('i', null, speaker.emoji || '◉'), speaker.name)
+            ? span('gb-run-speaker', h('i', null, speaker.emoji || '◉'), speaker.name)
             : null,
-          h(
-            'span',
-            { className: `gb-run-orb${running ? ' is-running' : ''}` },
-            running ? h(Spinner, { size: 12 }) : h(Icon, { name: failed ? 'alert' : 'check', size: 12 }),
+          span(`gb-run-orb${running ? ' is-running' : ''}`,
+            running ? h(Spinner, { size: 12 }) : renderIcon(failed ? 'alert' : 'check', 12),
           ),
-          h(
-            'span',
-            { className: 'gb-run-title' },
+          span('gb-run-title',
             running ? t('working') : t('ranSteps', { n: items.length }),
-            total ? h('span', { className: 'gb-run-duration' }, ` · ${formatDuration(total)}`) : null,
+            total ? span('gb-run-duration', ` · ${formatDuration(total)}`) : null,
           ),
-          h('span', { className: 'gb-run-chevron' }, h(Icon, { name: expanded ? 'chevronDown' : 'chevronRight', size: 13 })),
+          span('gb-run-chevron', renderIcon(expanded ? 'chevronDown' : 'chevronRight', 13)),
         ),
-        expanded ? h('div', { className: 'gb-run-list' }, items.map((item) => h(ActivityRow, {
+        expanded ? div('gb-run-list', items.map((item) => h(ActivityRow, {
           key: item.callId || item.seq,
           item,
           t,
@@ -2834,13 +2037,11 @@ window.__ModuleLoader__.load({
 
     function Notice({ item, t, onRetry }) {
       const tone = item.tone || 'muted'
-      return h(
-        'div',
-        { className: `gb-notice is-${tone}` },
-        h(Icon, { name: tone === 'error' ? 'alert' : tone === 'warn' ? 'alert' : 'spark', size: 14 }),
-        h('span', { className: 'gb-notice-text' }, item.text),
+      return div(`gb-notice is-${tone}`,
+        renderIcon(tone === 'error' ? 'alert' : tone === 'warn' ? 'alert' : 'spark', 14),
+        span('gb-notice-text', item.text),
         tone === 'error' && onRetry
-          ? h('button', { type: 'button', className: 'gb-ghost-btn', onClick: onRetry }, t('retry'))
+          ? button({ className: 'gb-ghost-btn', onClick: onRetry }, t('retry'))
           : null,
       )
     }
@@ -2871,34 +2072,22 @@ window.__ModuleLoader__.load({
             : status === 'aborted'
               ? t('assignmentAborted')
               : t('assignmentFailed')
-      return h(
-        'div',
-        { className: `gb-assignment is-${status}` },
-        h(
-          'div',
-          { className: 'gb-assignment-head' },
-          h('span', { className: 'gb-assignment-avatar' }, item.toEmoji || '◉'),
-          h(
-            'div',
-            { className: 'gb-assignment-text' },
-            h(
-              'div',
-              { className: 'gb-assignment-title' },
+      return div(`gb-assignment is-${status}`,
+        div('gb-assignment-head',
+          span('gb-assignment-avatar', item.toEmoji || '◉'),
+          div('gb-assignment-text',
+            div('gb-assignment-title',
               h('strong', null, `${item.action === 'hire' ? t('hireMember') : t('assignmentTo')} ${item.toName || ''}`),
-              h('span', { className: 'gb-assignment-status' }, label),
+              span('gb-assignment-status', label),
               item.retryCount
-                ? h(
-                    'span',
-                    { className: 'gb-assignment-retry-count' },
+                ? span('gb-assignment-retry-count',
                     t('assignmentRetryCount', { n: item.retryCount }),
                   )
                 : null,
             ),
-            item.title ? h('div', { className: 'gb-assignment-task' }, truncateText(item.title, 160)) : null,
+            item.title ? div('gb-assignment-task', truncateText(item.title, 160)) : null,
             item.steps || item.durationMs || item.tokens
-              ? h(
-                  'div',
-                  { className: 'gb-assignment-meta' },
+              ? div('gb-assignment-meta',
                   t('assignmentStats', {
                     steps: item.steps || 0,
                     duration: formatDuration(item.durationMs || 0),
@@ -2909,24 +2098,18 @@ window.__ModuleLoader__.load({
           ),
           status === 'running'
             ? h(Spinner, { size: 13 })
-            : h(Icon, { name: status === 'success' ? 'check' : 'alert', size: 14 }),
+            : renderIcon(status === 'success' ? 'check' : 'alert', 14),
         ),
         item.summary
-          ? h(
-              'div',
-              { className: 'gb-assignment-summary' },
+          ? div('gb-assignment-summary',
               h('span', null, t('assignmentSummary')),
               h('p', null, truncateText(item.summary, 600)),
             )
           : null,
         canRetry
-          ? h(
-              'div',
-              { className: 'gb-assignment-actions' },
-              h(
-                'button',
-                { type: 'button', className: 'gb-small-btn', disabled: retrying, onClick: retry },
-                retrying ? h(Spinner, { size: 11 }) : h(Icon, { name: 'refresh', size: 11 }),
+          ? div('gb-assignment-actions',
+              button({ className: 'gb-small-btn', disabled: retrying, onClick: retry },
+                retrying ? h(Spinner, { size: 11 }) : renderIcon('refresh', 11),
                 t('retry'),
               ),
             )
@@ -2934,12 +2117,94 @@ window.__ModuleLoader__.load({
       )
     }
 
-    function MessageItem({ item, t, voice, onSpeak, onRetry, onQuote, onPin, pinned, hideReasoning = false }) {
-      if (item.kind === 'user') return h(UserMessage, { item, t })
-      if (item.kind === 'assistant') return h(AssistantMessage, { item, t, voice, onSpeak, onQuote, onPin, pinned, hideReasoning })
-      if (item.kind === 'notice') return h(Notice, { item, t, onRetry })
-      return null
-    }
+    const Transcript = React.memo(function Transcript({
+      items, stream, model, running, groupMode, pinnedList, voice, t, retry, retryAssignment, quoteMessage, pinChatMessage,
+    }) {
+      const ghost =
+        stream && (stream.text || stream.reasoning)
+          ? {
+              kind: 'assistant',
+              seq: 'stream',
+              time: Date.now(),
+              text: stream.text || '',
+              reasoning: stream.reasoning || '',
+              model,
+              speaker: stream.speaker || null,
+              botId: stream.botId || null,
+              streaming: true,
+            }
+          : null
+      const reasoningGroups = new Map()
+      let groupKey = 'turn-initial'
+      if (!groupMode) {
+        for (const item of items) {
+          if (item.kind === 'user') groupKey = `turn-${item.seq}`
+          if (item.kind === 'assistant' && item.reasoning) {
+            const previous = reasoningGroups.get(groupKey) || ''
+            reasoningGroups.set(groupKey, previous ? `${previous}\n\n${item.reasoning}` : item.reasoning)
+          }
+        }
+      }
+      const activeGroupKey = groupKey
+      if (!groupMode && ghost?.reasoning) {
+        const previous = reasoningGroups.get(activeGroupKey) || ''
+        reasoningGroups.set(activeGroupKey, previous ? `${previous}\n\n${ghost.reasoning}` : ghost.reasoning)
+      }
+
+      const content = []
+      let run = []
+      const itemKey = (item) => `${item.botId || ''}-${item.kind}-${item.seq}`
+      const flushRun = () => {
+        if (run.length > 0) {
+          content.push(h(ActivityRun, { key: `run-${run[0].botId || ''}-${run[0].seq}`, items: run, t }))
+          run = []
+        }
+      }
+      const pushReasoning = (key) => {
+        if (groupMode) return
+        const text = reasoningGroups.get(key)
+        if (!text) return
+        reasoningGroups.delete(key)
+        content.push(
+          h(ReasoningBox, {
+            key: `reasoning-${key}`,
+            reasoning: text,
+            t,
+            streaming: running && key === activeGroupKey,
+          }),
+        )
+      }
+      const pushAssistant = (item, key) => {
+        pushReasoning(activeGroup)
+        if (!String(item.text || '').trim()) return
+        content.push(h(AssistantMessage, {
+          key, item, t, voice, onQuote: groupMode ? quoteMessage : undefined, onPin: pinChatMessage,
+          pinned: !item.streaming && pinnedList.some((entry) => entry.id === item.id),
+        }))
+      }
+      let activeGroup = 'turn-initial'
+      for (const item of items) {
+        if (item.kind === 'activity') {
+          run.push(item)
+          continue
+        }
+        flushRun()
+        const key = itemKey(item)
+        if (item.kind === 'user') {
+          activeGroup = `turn-${item.seq}`
+          content.push(h(UserMessage, { key, item, t }))
+        } else if (item.kind === 'assistant') {
+          pushAssistant(item, key)
+        } else if (item.kind === 'assignment') {
+          content.push(h(AssignmentCard, { key, item, t, onRetry: retryAssignment }))
+        } else if (item.kind === 'notice') {
+          content.push(h(Notice, { key, item, t, onRetry: retry }))
+        }
+      }
+      flushRun()
+      if (ghost) pushAssistant(ghost, 'stream')
+      return content
+    })
 
     function ReasoningBox({ reasoning, t, streaming }) {
       const [open, setOpen] = useState(Boolean(streaming))
@@ -2948,28 +2213,21 @@ window.__ModuleLoader__.load({
       return h(
         'article',
         { className: `gb-thought${streaming ? ' is-streaming' : ''}` },
-        h(
-          'div',
-          { className: 'gb-thought-head' },
-          streaming ? h(Spinner, { size: 12 }) : h(Icon, { name: 'brain', size: 13 }),
-          h('span', { className: 'gb-thought-label' }, streaming ? t('thinking') : t('thinkingDone')),
-          h('span', { className: 'gb-thought-count gb-mono' }, `${text.length} chars`),
-          h(
-            'button',
-            {
-              type: 'button',
-              className: 'gb-thought-toggle',
-              onClick: () => setOpen((value) => !value),
-              'aria-expanded': open,
-            },
-            h(Icon, { name: open ? 'chevronDown' : 'chevronRight', size: 12 }),
+        div('gb-thought-head',
+          streaming ? h(Spinner, { size: 12 }) : renderIcon('brain', 13),
+          span('gb-thought-label', streaming ? t('thinking') : t('thinkingDone')),
+          span('gb-thought-count gb-mono', `${text.length} chars`),
+          button({
+            className: 'gb-thought-toggle',
+            onClick: () => setOpen((value) => !value),
+            'aria-expanded': open,
+          },
+            renderIcon(open ? 'chevronDown' : 'chevronRight', 12),
             open ? t('reasoningHide') : t('reasoning'),
           ),
         ),
         open
-          ? h(
-              'div',
-              { className: 'gb-thought-body' },
+          ? div('gb-thought-body',
               lines.map((line, index) => h('p', { key: index }, line || ' ')),
             )
           : null,
@@ -3074,7 +2332,7 @@ window.__ModuleLoader__.load({
       )
     })
 
-    function Welcome({ t, onChoose, onCreateTeam, showTeamCta, theme, desktop }) {
+    const Welcome = React.memo(function Welcome({ t, onChoose, onCreateTeam, showTeamCta, theme, desktop }) {
       const suggestions = [
         desktop ? ['starterDesktop', 'templateDesktopPrompt', 'pointer'] : ['starterSystem', 'suggestion1', 'computer'],
         ['starterFiles', 'suggestion2', 'folder'],
@@ -3085,32 +2343,30 @@ window.__ModuleLoader__.load({
         h(Landscape, { theme }),
         h('h1', { className: 'gb-hero-title' }, t('welcomeTitle')),
         h('p', { className: 'gb-hero-sub' }, t('welcomeSub')),
-        h('div', { className: 'gb-chips' },
+        div('gb-chips',
           suggestions.map(([key, prompt, icon]) =>
             h('button', {
               key, type: 'button', className: 'gb-chip', title: t(prompt),
               onClick: () => onChoose(t(prompt)), 'aria-label': t('previewDraft') + ' · ' + t(key),
             },
-              h('span', { className: 'gb-chip-icon' }, h(Icon, { name: icon, size: 18 })),
+              span('gb-chip-icon', renderIcon(icon, 18)),
               h('span', null, t(key)),
-              h(Icon, { name: 'launch', size: 15 }),
+              renderIcon('launch', 15),
             ),
           ),
         ),
-        showTeamCta && onCreateTeam && h('button', {
-          type: 'button', className: 'gb-welcome-team', title: t('welcomeTeamHint'), onClick: onCreateTeam,
-        }, h(Icon, { name: 'agents', size: 16 }), t('welcomeTeamCta'), h(Icon, { name: 'chevronRight', size: 13 })),
+        showTeamCta && onCreateTeam && button({
+          className: 'gb-welcome-team', title: t('welcomeTeamHint'), onClick: onCreateTeam,
+        }, renderIcon('agents', 16), t('welcomeTeamCta'), renderIcon('chevronRight', 13)),
       )
-    }
+    })
 
     function WorkingStrip({ items, t, waiting }) {
       if (waiting) {
-        return h(
-          'div',
-          { className: 'gb-working-strip is-waiting' },
-          h(Icon, { name: 'alert', size: 14 }),
+        return div('gb-working-strip is-waiting',
+          renderIcon('alert', 14),
           h('span', null, t('waitingForInput')),
-          h('span', { className: 'gb-working-target' }, t('waitingForInputHint')),
+          span('gb-working-target', t('waitingForInputHint')),
         )
       }
       const running = [...items].reverse().find((item) => item.kind === 'activity' && item.status === 'running')
@@ -3119,12 +2375,10 @@ window.__ModuleLoader__.load({
         .slice(-2)
         .map((item) => toolIntent(item, t))
         .filter(Boolean)
-      return h(
-        'div',
-        { className: 'gb-working-strip' },
+      return div('gb-working-strip',
         h(Spinner, { size: 14 }),
         h('span', null, running ? `${t('workingOn')} ${toolIntent(running, t)}` : t('thinking')),
-        recent.length ? h('span', { className: 'gb-working-target' }, recent.join(' · ')) : null,
+        recent.length ? span('gb-working-target', recent.join(' · ')) : null,
       )
     }
 
@@ -3162,8 +2416,106 @@ window.__ModuleLoader__.load({
       return ref
     }
 
+    function field(label, ...controls) {
+      return h('label', { className: 'gb-field' }, h('span', null, label), ...controls)
+    }
+
+    function input(value, change, props) {
+      return h('input', { value, onChange: (event) => change(event.target.value), ...props })
+    }
+
+    function select(value, change, choices) {
+      return h('select', { value, onChange: (event) => change(event.target.value) },
+        choices.map(([id, label, disabled]) => h('option', { key: id, value: id, disabled }, label)),
+      )
+    }
+
+    function editorNames(t, group, emoji, setEmoji, name, setName) {
+      return div('gb-field-row',
+        h('label', { className: 'gb-field gb-field-emoji' },
+          h('span', null, t(group ? 'group' : 'botEmoji')),
+          input(emoji, setEmoji, { maxLength: 8, placeholder: group ? '◈' : '◉' }),
+        ),
+        field(t(group ? 'groupName' : 'botName'), input(name, setName, {
+          maxLength: 32, placeholder: t(group ? 'groupNamePlaceholder' : 'botNamePlaceholder'),
+        })),
+      )
+    }
+
+    function EditorDialog({ item, group, t, onClose, onSave, onDelete, dirty, setDirty, children }) {
+      const isNew = !item?.id
+      const [busy, setBusy] = useState(false)
+      const [error, setError] = useState('')
+      const modalRef = useFocusTrap()
+      useEffect(() => setError(''), [item?.id])
+      const requestClose = () => {
+        if (busy) return
+        if (dirty && !window.confirm(t('discardChanges'))) return
+        onClose?.()
+      }
+
+      useEffect(() => {
+        const onKey = (event) => {
+          if (event.key === 'Escape') requestClose()
+        }
+        window.addEventListener('keydown', onKey)
+        return () => window.removeEventListener('keydown', onKey)
+      }, [dirty, busy, t, onClose])
+
+      const run = async (remove) => {
+        if (busy || (remove && !window.confirm(t(group ? 'groupDeleteConfirm' : 'botDeleteConfirm')))) return
+        setBusy(true)
+        if (!remove) setError('')
+        try {
+          if (remove) await onDelete(item)
+          else await onSave()
+        } catch (caught) {
+          setError(caught?.message || String(caught))
+        } finally {
+          setBusy(false)
+        }
+      }
+      const title = group ? 'editGroup' : 'editBot'
+      const create = group ? 'newGroup' : 'newBot'
+      const save = group ? (isNew ? 'groupCreate' : 'groupSave') : 'botSave'
+      return h('div', {
+        className: 'gb-modal-backdrop', role: 'presentation',
+        onMouseDown: (event) => { if (event.target === event.currentTarget) requestClose() },
+      },
+        h('div', {
+          className: group ? 'gb-modal gb-modal-group' : 'gb-modal', role: 'dialog',
+          'aria-modal': 'true', 'aria-label': t(title), ref: modalRef,
+        },
+          div('gb-modal-head',
+            h('div', null,
+              div('gb-kicker-small', t(group ? 'groups' : 'bots')),
+              h('h2', null, t(isNew ? create : title)),
+            ),
+            button({ className: 'gb-icon-btn', onClick: requestClose, 'aria-label': t('close') },
+              renderIcon('close', 16)),
+          ),
+          h('div', { className: 'gb-modal-body', onChange: () => setDirty(true) },
+            children,
+            error ? div('gb-modal-error', renderIcon('alert', 13), h('span', null, error)) : null,
+          ),
+          div('gb-modal-foot',
+            !isNew && (group || item.id !== 'bot-default')
+              ? button({ className: 'gb-danger-btn', disabled: busy, onClick: () => run(true) },
+                  renderIcon('trash', 13), t(group ? 'groupDelete' : 'botDelete'))
+              : h('span'),
+            div('gb-modal-foot-right',
+              button({ className: 'gb-ghost-btn', onClick: requestClose, disabled: busy }, t('cancel')),
+              button({ className: 'gb-primary-btn', onClick: () => run(false), disabled: busy },
+                busy ? h(Spinner, { size: 12 }) : renderIcon('check', 13),
+                busy ? t(group ? 'groupSaving' : 'botSaving') : t(save),
+              ),
+            ),
+          ),
+        ),
+      )
+    }
+
     function BotEditor({ bot, catalog, onClose, onSave, onDelete, t }) {
-      const isNew = !bot?.id
       const [name, setName] = useState(bot?.name || '')
       const [emoji, setEmoji] = useState(bot?.emoji || '◉')
       const [tagline, setTagline] = useState(bot?.tagline || '')
@@ -3177,10 +2529,7 @@ window.__ModuleLoader__.load({
       const [adminAck, setAdminAck] = useState(false)
       const [autonomy, setAutonomy] = useState(bot?.autonomy || 'interactive')
       const [role, setRole] = useState(bot?.role || 'member')
-      const [busy, setBusy] = useState(false)
-      const [error, setError] = useState('')
       const [dirty, setDirty] = useState(false)
-      const modalRef = useFocusTrap()
 
       useEffect(() => {
         setName(bot?.name || '')
@@ -3196,23 +2545,8 @@ window.__ModuleLoader__.load({
         setAdminAck(false)
         setAutonomy(bot?.autonomy || 'interactive')
         setRole(bot?.role || 'member')
-        setError('')
         setDirty(false)
       }, [bot?.id])
-
-      const requestClose = () => {
-        if (busy) return
-        if (dirty && !window.confirm(t('discardChanges'))) return
-        onClose?.()
-      }
-
-      useEffect(() => {
-        const onKey = (event) => {
-          if (event.key === 'Escape') requestClose()
-        }
-        window.addEventListener('keydown', onKey)
-        return () => window.removeEventListener('keydown', onKey)
-      }, [dirty, busy, t, onClose])
 
       const presets = catalog?.presets || []
       const providers = catalog?.providers || []
@@ -3225,303 +2559,82 @@ window.__ModuleLoader__.load({
         setModel(next?.models?.[0]?.id || '')
       }
 
-      const submit = async () => {
-        if (busy) return
-        if (!String(name || '').trim()) {
-          setError(t('botNameRequired'))
-          return
-        }
-        if (privilege === 'admin' && !adminAck && bot?.privilege !== 'admin') {
-          setError(t('adminConfirmRequired'))
-          return
-        }
-        setBusy(true)
-        setError('')
-        try {
-          await onSave({
-            id: bot?.id || null,
-            name: String(name).trim(),
-            emoji: String(emoji || '◉').trim().slice(0, 8) || '◉',
-            tagline: String(tagline || '').trim(),
-            persona: String(persona || '').trim(),
-            presetId: presetId || null,
-            provider: provider || null,
-            model: model || null,
-            reasoningEffort: effort || null,
-            workspace: String(workspace || '').trim() || null,
-            privilege,
-            autonomy,
-            role,
-          })
-        } catch (caught) {
-          setError(caught?.message || String(caught))
-        } finally {
-          setBusy(false)
-        }
+      const submit = () => {
+        if (!String(name || '').trim()) throw new Error(t('botNameRequired'))
+        if (privilege === 'admin' && !adminAck && bot?.privilege !== 'admin') throw new Error(t('adminConfirmRequired'))
+        return onSave({
+          id: bot?.id || null,
+          name: String(name).trim(),
+          emoji: String(emoji || '◉').trim().slice(0, 8) || '◉',
+          tagline: String(tagline || '').trim(),
+          persona: String(persona || '').trim(),
+          presetId: presetId || null,
+          provider: provider || null,
+          model: model || null,
+          reasoningEffort: effort || null,
+          workspace: String(workspace || '').trim() || null,
+          privilege,
+          autonomy,
+          role,
+        })
       }
 
-      return h(
-        'div',
-        {
-          className: 'gb-modal-backdrop',
-          role: 'presentation',
-          onMouseDown: (event) => {
-            if (event.target === event.currentTarget) requestClose()
-          },
-        },
-        h(
-          'div',
-          { className: 'gb-modal', role: 'dialog', 'aria-modal': 'true', 'aria-label': t('editBot'), ref: modalRef },
-          h(
-            'div',
-            { className: 'gb-modal-head' },
-            h('div', null, h('div', { className: 'gb-kicker-small' }, t('bots')), h('h2', null, isNew ? t('newBot') : t('editBot'))),
-            h(
-              'button',
-              { type: 'button', className: 'gb-icon-btn', onClick: requestClose, 'aria-label': t('close') },
-              h(Icon, { name: 'close', size: 16 }),
-            ),
-          ),
-          h(
-            'div',
-            { className: 'gb-modal-body', onChange: () => setDirty(true) },
-            h(
-              'div',
-              { className: 'gb-field-row' },
-              h(
-                'label',
-                { className: 'gb-field gb-field-emoji' },
-                h('span', null, t('botEmoji')),
-                h('input', {
-                  value: emoji,
-                  maxLength: 8,
-                  onChange: (event) => setEmoji(event.target.value),
-                  placeholder: '◉',
-                }),
-              ),
-              h(
-                'label',
-                { className: 'gb-field' },
-                h('span', null, t('botName')),
-                h('input', {
-                  value: name,
-                  maxLength: 32,
-                  onChange: (event) => setName(event.target.value),
-                  placeholder: t('botNamePlaceholder'),
-                }),
-              ),
-            ),
-            h(
-              'label',
-              { className: 'gb-field' },
-              h('span', null, t('botTagline')),
-              h('input', {
-                value: tagline,
-                maxLength: 80,
-                onChange: (event) => setTagline(event.target.value),
-                placeholder: t('botTaglinePlaceholder'),
-              }),
-            ),
-            h(
-              'label',
-              { className: 'gb-field' },
-              h('span', null, t('botPersona')),
-              h('textarea', {
-                value: persona,
-                rows: 4,
-                maxLength: 8000,
-                onChange: (event) => setPersona(event.target.value),
-                placeholder: t('botPersonaPlaceholder'),
-              }),
-              h('small', null, t('botPersonaHint')),
-            ),
-            h(
-              'div',
-              { className: 'gb-field-row' },
-              h(
-                'label',
-                { className: 'gb-field' },
-                h('span', null, t('botPreset')),
-                h(
-                  'select',
-                  { value: presetId, onChange: (event) => setPresetId(event.target.value) },
-                  h('option', { value: '' }, t('botPresetAuto')),
-                  presets.map((preset) =>
-                    h('option', { key: preset.id, value: preset.id }, preset.name || preset.id),
-                  ),
-                ),
-              ),
-              h(
-                'label',
-                { className: 'gb-field' },
-                h('span', null, t('botModel')),
-                h(
-                  'select',
-                  { value: provider, onChange: (event) => chooseProvider(event.target.value) },
-                  h('option', { value: '' }, t('botModelAuto')),
-                  provider && !activeProvider ? h('option', { value: provider }, provider) : null,
-                  providers.map((item) => h('option', { key: item.id, value: item.id }, item.name || item.id)),
-                ),
-                provider
-                  ? h(
-                      'select',
-                      { value: model, onChange: (event) => setModel(event.target.value) },
-                      !models.some((item) => item.id === model) ? h('option', { value: model }, model || t('botModelAuto')) : null,
-                      models.map((item) => h('option', { key: item.id, value: item.id }, item.name || item.id)),
-                    )
-                  : null,
-              ),
-            ),
-            h(
-              'label',
-              { className: 'gb-field' },
-              h('span', null, t('botEffort')),
-              h(
-                'select',
-                { value: effort, onChange: (event) => setEffort(event.target.value) },
-                h('option', { value: '' }, t('botEffortAuto')),
-                h('option', { value: 'high' }, 'high'),
-                h('option', { value: 'max' }, 'max'),
-              ),
-              h('small', null, t('botEffortHint')),
-            ),
-            h(
-              'label',
-              { className: 'gb-field' },
-              h('span', null, t('botWorkspace')),
-              h('input', {
-                value: workspace,
-                maxLength: 320,
-                onChange: (event) => setWorkspace(event.target.value),
-                placeholder: t('botWorkspacePlaceholder'),
-              }),
-              h('small', null, t('botWorkspaceHint')),
-            ),
-            h(
-              'label',
-              { className: 'gb-field' },
-              h('span', null, t('role')),
-              h(
-                'select',
-                { value: role, onChange: (event) => setRole(event.target.value) },
-                h('option', { value: 'member' }, t('roleMember')),
-                h('option', { value: 'lead' }, t('roleLead')),
-              ),
-              h('small', null, t('roleHint')),
-            ),
-            h(
-              'label',
-              { className: 'gb-field' },
-              h('span', null, t('botPrivilege')),
-              h(
-                'select',
-                { value: privilege, onChange: (event) => setPrivilege(event.target.value) },
-                h('option', { value: 'standard' }, t('botPrivilegeStandard')),
-                h('option', { value: 'admin' }, t('botPrivilegeAdmin')),
-              ),
-              h('small', null, t('botPrivilegeHint')),
-              privilege === 'admin'
-                ? h(
-                    'label',
-                    { className: 'gb-admin-ack' },
-                    h('input', {
-                      type: 'checkbox',
-                      checked: adminAck,
-                      onChange: (event) => setAdminAck(event.target.checked),
-                    }),
-                    h('span', null, t('adminAckLabel')),
-                  )
-                : null,
-            ),
-            h(
-              'label',
-              { className: 'gb-field' },
-              h('span', null, t('botAutonomy')),
-              h(
-                'select',
-                { value: autonomy, onChange: (event) => setAutonomy(event.target.value) },
-                h('option', { value: 'interactive' }, t('botAutonomyInteractive')),
-                h('option', { value: 'unattended' }, t('botAutonomyUnattended')),
-              ),
-              h('small', null, t('botAutonomyHint')),
-            ),
-            error ? h('div', { className: 'gb-modal-error' }, h(Icon, { name: 'alert', size: 13 }), h('span', null, error)) : null,
-          ),
-          h(
-            'div',
-            { className: 'gb-modal-foot' },
-            !isNew && bot?.id !== 'bot-default'
-              ? h(
-                  'button',
-                  {
-                    type: 'button',
-                    className: 'gb-danger-btn',
-                    disabled: busy,
-                    onClick: async () => {
-                      if (!window.confirm(t('botDeleteConfirm'))) return
-                      setBusy(true)
-                      try {
-                        await onDelete(bot)
-                      } catch (caught) {
-                        setError(caught?.message || String(caught))
-                        setBusy(false)
-                      }
-                    },
-                  },
-                  h(Icon, { name: 'trash', size: 13 }),
-                  t('botDelete'),
-                )
-              : h('span'),
-            h(
-              'div',
-              { className: 'gb-modal-foot-right' },
-              h('button', { type: 'button', className: 'gb-ghost-btn', onClick: requestClose, disabled: busy }, t('cancel')),
-              h(
-                'button',
-                { type: 'button', className: 'gb-primary-btn', onClick: submit, disabled: busy },
-                busy ? h(Spinner, { size: 12 }) : h(Icon, { name: 'check', size: 13 }),
-                busy ? t('botSaving') : t('botSave'),
-              ),
-            ),
-          ),
+      const options = (items) => items.map((item) => h('option', { key: item.id, value: item.id }, item.name || item.id))
+      return h(EditorDialog, { item: bot, t, onClose, onDelete, onSave: submit, dirty, setDirty },
+        editorNames(t, false, emoji, setEmoji, name, setName),
+        field(t('botTagline'), input(tagline, setTagline, { maxLength: 80, placeholder: t('botTaglinePlaceholder') })),
+        field(t('botPersona'),
+          h('textarea', { value: persona, rows: 4, maxLength: 8000,
+            onChange: (event) => setPersona(event.target.value), placeholder: t('botPersonaPlaceholder') }),
+          h('small', null, t('botPersonaHint'))),
+        div('gb-field-row',
+          field(t('botPreset'),
+            h('select', { value: presetId, onChange: (event) => setPresetId(event.target.value) },
+              h('option', { value: '' }, t('botPresetAuto')), options(presets))),
+          field(t('botModel'),
+            h('select', { value: provider, onChange: (event) => chooseProvider(event.target.value) },
+              h('option', { value: '' }, t('botModelAuto')),
+              provider && !activeProvider ? h('option', { value: provider }, provider) : null,
+              options(providers)),
+            provider ? h('select', { value: model, onChange: (event) => setModel(event.target.value) },
+              !models.some((item) => item.id === model) ? h('option', { value: model }, model || t('botModelAuto')) : null,
+              options(models)) : null),
         ),
+        field(t('botEffort'),
+          select(effort, setEffort, [['', t('botEffortAuto')], ['high', 'high'], ['max', 'max']]),
+          h('small', null, t('botEffortHint'))),
+        field(t('botWorkspace'),
+          input(workspace, setWorkspace, { maxLength: 320, placeholder: t('botWorkspacePlaceholder') }),
+          h('small', null, t('botWorkspaceHint'))),
+        field(t('role'), select(role, setRole, [['member', t('roleMember')], ['lead', t('roleLead')]]),
+          h('small', null, t('roleHint'))),
+        field(t('botPrivilege'),
+          select(privilege, setPrivilege, [['standard', t('botPrivilegeStandard')], ['admin', t('botPrivilegeAdmin')]]),
+          h('small', null, t('botPrivilegeHint')),
+          privilege === 'admin' ? h('label', { className: 'gb-admin-ack' },
+            h('input', { type: 'checkbox', checked: adminAck, onChange: (event) => setAdminAck(event.target.checked) }),
+            h('span', null, t('adminAckLabel'))) : null),
+        field(t('botAutonomy'), select(autonomy, setAutonomy, [
+          ['interactive', t('botAutonomyInteractive')], ['unattended', t('botAutonomyUnattended')],
+        ]), h('small', null, t('botAutonomyHint'))),
       )
     }
 
     function GroupEditor({ group, bots, onClose, onSave, onDelete, t }) {
-      const isNew = !group?.id
       const memberBots = Array.isArray(bots) ? bots : []
       const [name, setName] = useState(group?.name || '')
       const [emoji, setEmoji] = useState(group?.emoji || '◈')
       const [memberIds, setMemberIds] = useState(Array.isArray(group?.memberIds) ? [...group.memberIds] : [])
       const [routing, setRouting] = useState(group?.routing === 'leader' ? 'leader' : 'all')
-      const [busy, setBusy] = useState(false)
-      const [error, setError] = useState('')
       const [dirty, setDirty] = useState(false)
-      const modalRef = useFocusTrap()
 
       useEffect(() => {
         setName(group?.name || '')
         setEmoji(group?.emoji || '◈')
         setMemberIds(Array.isArray(group?.memberIds) ? [...group.memberIds] : [])
         setRouting(group?.routing === 'leader' ? 'leader' : 'all')
-        setError('')
         setDirty(false)
       }, [group?.id])
-
-      const requestClose = () => {
-        if (busy) return
-        if (dirty && !window.confirm(t('discardChanges'))) return
-        onClose?.()
-      }
-
-      useEffect(() => {
-        const onKey = (event) => {
-          if (event.key === 'Escape') requestClose()
-        }
-        window.addEventListener('keydown', onKey)
-        return () => window.removeEventListener('keydown', onKey)
-      }, [dirty, busy, t, onClose])
 
       const toggle = (id) => {
         setDirty(true)
@@ -3530,173 +2643,47 @@ window.__ModuleLoader__.load({
         )
       }
 
-      const submit = async () => {
-        if (busy) return
-        if (!String(name || '').trim()) {
-          setError(t('groupName'))
-          return
-        }
-        if (memberIds.length < 2) {
-          setError(t('groupMinMembers'))
-          return
-        }
-        setBusy(true)
-        setError('')
-        try {
-          await onSave({
-            threadId: group?.id || null,
-            name: String(name).trim(),
-            emoji: String(emoji || '◈').trim().slice(0, 8) || '◈',
-            memberIds,
-            routing,
-          })
-        } catch (caught) {
-          setError(caught?.message || String(caught))
-          setBusy(false)
-        }
+      const submit = () => {
+        if (!String(name || '').trim()) throw new Error(t('groupName'))
+        if (memberIds.length < 2) throw new Error(t('groupMinMembers'))
+        return onSave({
+          threadId: group?.id || null,
+          name: String(name).trim(),
+          emoji: String(emoji || '◈').trim().slice(0, 8) || '◈',
+          memberIds,
+          routing,
+        })
       }
 
-      return h(
-        'div',
-        {
-          className: 'gb-modal-backdrop',
-          role: 'presentation',
-          onMouseDown: (event) => {
-            if (event.target === event.currentTarget) requestClose()
-          },
-        },
-        h(
-          'div',
-          { className: 'gb-modal gb-modal-group', role: 'dialog', 'aria-modal': 'true', 'aria-label': t('editGroup'), ref: modalRef },
-          h(
-            'div',
-            { className: 'gb-modal-head' },
-            h(
-              'div',
-              null,
-              h('div', { className: 'gb-kicker-small' }, t('groups')),
-              h('h2', null, isNew ? t('newGroup') : t('editGroup')),
-            ),
-            h(
-              'button',
-              { type: 'button', className: 'gb-icon-btn', onClick: requestClose, 'aria-label': t('close') },
-              h(Icon, { name: 'close', size: 16 }),
-            ),
-          ),
-          h(
-            'div',
-            { className: 'gb-modal-body', onChange: () => setDirty(true) },
-            h(
-              'div',
-              { className: 'gb-field-row' },
-              h(
-                'label',
-                { className: 'gb-field gb-field-emoji' },
-                h('span', null, t('group')),
-                h('input', {
-                  value: emoji,
-                  maxLength: 8,
-                  onChange: (event) => setEmoji(event.target.value),
-                  placeholder: '◈',
-                }),
-              ),
-              h(
-                'label',
-                { className: 'gb-field' },
-                h('span', null, t('groupName')),
-                h('input', {
-                  value: name,
-                  maxLength: 32,
-                  onChange: (event) => setName(event.target.value),
-                  placeholder: t('groupNamePlaceholder'),
-                }),
-              ),
-            ),
-            h(
-              'div',
-              { className: 'gb-field' },
-              h('span', null, t('groupMembers')),
-              h(
-                'div',
-                { className: 'gb-member-picks' },
-                memberBots.map((bot) =>
-                  h(
-                    'button',
-                    {
-                      key: bot.id,
-                      type: 'button',
-                      className: `gb-member-pick${memberIds.includes(bot.id) ? ' is-on' : ''}`,
-                      onClick: () => toggle(bot.id),
-                      'aria-pressed': memberIds.includes(bot.id),
-                    },
-                    h('span', { className: 'gb-member-pick-avatar' }, bot.emoji || '◉'),
-                    h(
-                      'span',
-                      { className: 'gb-member-pick-text' },
-                      h('strong', null, bot.name),
-                      h('small', null, bot.tagline || bot.modelLabel || ''),
-                    ),
-                    memberIds.includes(bot.id) ? h(Icon, { name: 'check', size: 13 }) : null,
-                  ),
-                ),
-              ),
-              h('small', null, t('groupHint')),
-            ),
-            h(
-              'label',
-              { className: 'gb-field' },
-              h('span', null, t('groupRouting')),
-              h(
-                'select',
-                {
-                  value: routing,
-                  onChange: (event) => setRouting(event.target.value),
-                },
-                h('option', { value: 'all' }, t('groupRoutingAll')),
-                h('option', { value: 'leader' }, t('groupRoutingLeader')),
-              ),
-              h('small', null, t('groupRoutingHint')),
-            ),
-            error ? h('div', { className: 'gb-modal-error' }, h(Icon, { name: 'alert', size: 13 }), h('span', null, error)) : null,
-          ),
-          h(
-            'div',
-            { className: 'gb-modal-foot' },
-            !isNew
-              ? h(
-                  'button',
-                  {
-                    type: 'button',
-                    className: 'gb-danger-btn',
-                    disabled: busy,
-                    onClick: async () => {
-                      if (!window.confirm(t('groupDeleteConfirm'))) return
-                      setBusy(true)
-                      try {
-                        await onDelete(group)
-                      } catch (caught) {
-                        setError(caught?.message || String(caught))
-                        setBusy(false)
-                      }
-                    },
-                  },
-                  h(Icon, { name: 'trash', size: 13 }),
-                  t('groupDelete'),
-                )
-              : h('span'),
-            h(
-              'div',
-              { className: 'gb-modal-foot-right' },
-              h('button', { type: 'button', className: 'gb-ghost-btn', onClick: requestClose, disabled: busy }, t('cancel')),
+      return h(EditorDialog, { item: group, group: true, t, onClose, onDelete, onSave: submit, dirty, setDirty },
+        editorNames(t, true, emoji, setEmoji, name, setName),
+        div('gb-field',
+          h('span', null, t('groupMembers')),
+          div('gb-member-picks',
+            memberBots.map((bot) =>
               h(
                 'button',
-                { type: 'button', className: 'gb-primary-btn', onClick: submit, disabled: busy },
-                busy ? h(Spinner, { size: 12 }) : h(Icon, { name: 'check', size: 13 }),
-                busy ? t('groupSaving') : isNew ? t('groupCreate') : t('groupSave'),
+                {
+                  key: bot.id,
+                  type: 'button',
+                  className: `gb-member-pick${memberIds.includes(bot.id) ? ' is-on' : ''}`,
+                  onClick: () => toggle(bot.id),
+                  'aria-pressed': memberIds.includes(bot.id),
+                },
+                span('gb-member-pick-avatar', bot.emoji || '◉'),
+                span('gb-member-pick-text',
+                  h('strong', null, bot.name),
+                  h('small', null, bot.tagline || bot.modelLabel || ''),
+                ),
+                memberIds.includes(bot.id) ? renderIcon('check', 13) : null,
               ),
             ),
           ),
+          h('small', null, t('groupHint')),
         ),
+        field(t('groupRouting'), select(routing, setRouting, [
+          ['all', t('groupRoutingAll')], ['leader', t('groupRoutingLeader')],
+        ]), h('small', null, t('groupRoutingHint'))),
       )
     }
 
@@ -3711,10 +2698,10 @@ window.__ModuleLoader__.load({
         className: 'gb-overview', role: 'dialog', 'aria-label': t('historyContext'), 'aria-modal': true, ref: modalRef,
         onKeyDown: (event) => { event.stopPropagation(); if (event.key === 'Escape') onClose() },
       },
-        h('div', { className: 'gb-overview-top' },
+        div('gb-overview-top',
           h('h2', null, t('historyContext')),
-          h('button', { type: 'button', className: 'gb-icon-btn', onClick: onClose, 'aria-label': t('close') },
-            h(Icon, { name: 'close', size: 16 }))),
+          button({ className: 'gb-icon-btn', onClick: onClose, 'aria-label': t('close') },
+            renderIcon('close', 16))),
         h('div', { className: 'gb-context-list', tabIndex: 0 }, messages.map((row) =>
           h('article', { key: row.id, 'aria-current': row.id === targetId },
             h('strong', null, row.kind === 'user' ? t('replyYou') : row.name || botName),
@@ -3730,12 +2717,12 @@ window.__ModuleLoader__.load({
       const label = used.toLocaleString() + ' / ' + quota.limit.toLocaleString() + ' tokens'
       const tone = ratio >= 1 ? ' is-full' : ratio >= 0.8 ? ' is-high' : ''
       return h('span', { className: 'gb-quota' + tone, title: label + ' · ' + t('overviewResetTime') },
-        h('span', { className: 'gb-quota-caption' },
+        span('gb-quota-caption',
           h('span', null, t('overviewDaily')),
-          h('span', { className: 'gb-quota-used' }, compact ? formatTokens(used) + ' / ' + formatTokens(quota.limit) : label),
+          span('gb-quota-used', compact ? formatTokens(used) + ' / ' + formatTokens(quota.limit) : label),
           h('strong', null, Math.floor(ratio * 100) + '%'),
         ),
-        h('span', { className: 'gb-quota-line' },
+        span('gb-quota-line',
           h('span', { style: { width: Math.min(100, ratio * 100) + '%' } }),
         ),
       )
@@ -3813,43 +2800,43 @@ window.__ModuleLoader__.load({
         ref: modalRef, role: 'dialog', 'aria-modal': true, 'aria-label': t('overview'),
         className: 'gb-overview', onKeyDown,
       },
-        h('div', { className: 'gb-overview-top' },
-          h(Icon, { name: 'activity', size: 20 }),
+        div('gb-overview-top',
+          renderIcon('activity', 20),
           h('h2', null, t('overview')),
-          h('button', { type: 'button', className: 'gb-icon-btn', onClick: onClose, 'aria-label': t('close') },
-            h(Icon, { name: 'close', size: 17 })),
+          button({ className: 'gb-icon-btn', onClick: onClose, 'aria-label': t('close') },
+            renderIcon('close', 17)),
         ),
         h('label', { className: 'gb-overview-search' },
-          h(Icon, { name: 'search', size: 16 }),
+          renderIcon('search', 16),
           h('input', { ref: searchRef, type: 'search', value: query, placeholder: t('overviewFind'),
             'aria-label': t('overviewFind'), onChange: (event) => setQuery(event.target.value) }),
         ),
-        h('div', { className: 'gb-overview-filters' },
+        div('gb-overview-filters',
           Object.entries(filters).map(([key, test]) =>
             h('button', { key, type: 'button', 'aria-pressed': filter === key, onClick: () => setFilter(key) },
               t('overview' + key), h('span', null, tasks.filter(test).length)))),
         error ? h('div', { role: 'alert', className: 'gb-overview-alert' },
           t('overviewError') + ' · ' + error,
-          h('button', { type: 'button', className: 'gb-small-btn', onClick: () => {
+          button({ className: 'gb-small-btn', onClick: () => {
             searchRef.current?.focus()
             setRetry((value) => value + 1)
           } }, t('retry')),
         ) : null,
         h('div', { className: 'gb-overview-list', key: filter + ':' + needle },
           !data && !error ? h(Spinner, { size: 18 }) : null,
-          data && !rows.length ? h('div', { className: 'gb-overview-empty' }, t('overviewNone'),
-            h('button', { type: 'button', className: 'gb-small-btn', onClick: () => { setQuery(''); setFilter('All') } }, t('overviewReset')),
+          data && !rows.length ? div('gb-overview-empty', t('overviewNone'),
+            button({ className: 'gb-small-btn', onClick: () => { setQuery(''); setFilter('All') } }, t('overviewReset')),
           ) : null,
           rows.map((row) => {
             const current = row.id === activeId
             const status = t('overview' + row.status[0].toUpperCase() + row.status.slice(1))
             const owners = row.owners.join(' · ')
-            return h('button', {
-              type: 'button', key: row.id, className: 'gb-overview-row', 'aria-current': current,
+            return button({
+              key: row.id, className: 'gb-overview-row', 'aria-current': current,
               onClick: () => open(row), title: [row.title || t('untitled'), owners].join(' · '),
             },
               h('span', { className: 'gb-overview-avatar', 'aria-hidden': true }, row.emoji || '◉'),
-              h('span', { className: 'gb-overview-detail' },
+              span('gb-overview-detail',
                 h('strong', null, row.title || t('untitled')),
                 h('span', null,
                   current ? h('b', null, t('overviewCurrent')) : null,
@@ -3858,18 +2845,18 @@ window.__ModuleLoader__.load({
                   row.kind === 'group' ? t('group') + ' · ' : null, owners,
                 ),
               ),
-              h('span', { className: 'gb-overview-status is-' + row.status }, status),
+              span('gb-overview-status is-' + row.status, status),
               h('time', null, formatRelative(row.updatedAt, t)),
-              h(Icon, { name: 'chevronRight', size: 14 }),
+              renderIcon('chevronRight', 14),
             )
           }),
         ),
-        data ? h('div', { className: 'gb-overview-foot' }, h(QuotaMeter, { quota: data.quota, t }),
+        data ? div('gb-overview-foot', h(QuotaMeter, { quota: data.quota, t }),
           h('span', null, t('overviewResetTime'))) : null,
       ))
     }
 
-    function Sidebar({
+    const Sidebar = React.memo(function Sidebar({
       bot,
       quota,
       offline,
@@ -3878,7 +2865,6 @@ window.__ModuleLoader__.load({
       bots,
       activeBotId,
       onSelectBot,
-      onNewBot,
       onEditBot,
       onNewGroup,
       onTeam,
@@ -3909,41 +2895,33 @@ window.__ModuleLoader__.load({
       return h(
         'aside',
         { className: `gb-rail${open ? ' is-open' : ''}`, 'aria-label': t('panel') },
-        h(
-          'div',
-          { className: 'gb-brand' },
+        div('gb-brand',
           h(Orb, { size: 38 }),
-          h('span', { className: 'gb-brand-name' }, 'DSH Bot'),
-          h(
-            'button',
-            { type: 'button', className: 'gb-icon-btn gb-rail-close', onClick: onClose, 'aria-label': t('close') },
-            h(Icon, { name: 'close', size: 16 }),
+          span('gb-brand-name', 'DSH Bot'),
+          button({ className: 'gb-icon-btn gb-rail-close', onClick: onClose, 'aria-label': t('close') },
+            renderIcon('close', 16),
           ),
         ),
-        h('div', { className: 'gb-bot-switch' },
-          h('button', {
-            type: 'button', className: 'gb-bot-current', onClick: () => setBotsOpen(!botsOpen),
+        div('gb-bot-switch',
+          button({
+            className: 'gb-bot-current', onClick: () => setBotsOpen(!botsOpen),
             title: t('bots'), 'aria-expanded': botsOpen,
           },
-            h('span', { className: 'gb-bot-avatar' }, active?.emoji || '◉'),
-            h('span', { className: 'gb-bot-id' },
+            span('gb-bot-avatar', active?.emoji || '◉'),
+            span('gb-bot-id',
               h('strong', null, active?.name || t('bots')),
-              h('span', { className: 'gb-presence' },
+              span('gb-presence',
                 h(StatusDot, { running: !offline, idle: offline }),
                 h('span', null, offline ? t('offline') : t('online')),
               ),
             ),
-            h(Icon, { name: 'chevronDown', size: 15 }),
+            renderIcon('chevronDown', 15),
           ),
-          h(
-            'button',
-            { type: 'button', className: 'gb-bot-add', onClick: onNewBot, title: t('newBot'), 'aria-label': t('newBot') },
-            h(Icon, { name: 'plus', size: 17 }),
+          button({ className: 'gb-bot-add', onClick: () => onEditBot(), title: t('newBot'), 'aria-label': t('newBot') },
+            renderIcon('plus', 17),
           ),
-          h(
-            'button',
-            { type: 'button', className: 'gb-bot-edit', onClick: () => onEditBot?.(bot), title: t('editBot'), 'aria-label': t('editBot') },
-            h(Icon, { name: 'pencil', size: 16 }),
+          button({ className: 'gb-bot-edit', onClick: () => onEditBot(botList.find((item) => item.id === bot?.id) || bot), title: t('editBot'), 'aria-label': t('editBot') },
+            renderIcon('pencil', 16),
           ),
         ),
         botsOpen && h('div', { className: 'gb-bot-strip', role: 'group', 'aria-label': t('bots') },
@@ -3956,37 +2934,31 @@ window.__ModuleLoader__.load({
             },
           },
             h('span', null, item.emoji || '◉'),
-            h('span', { className: 'gb-bot-label' }, item.name),
+            span('gb-bot-label', item.name),
             runningBots.has(item.id) && h('span', { className: 'gb-signal', title: t('taskRunning') }),
-            item.id === activeBotId && h(Icon, { name: 'check', size: 16 }),
+            item.id === activeBotId && renderIcon('check', 16),
           )),
         ),
-        h(
-          'button',
-          { type: 'button', className: 'gb-new-btn', onClick: onNew },
-          h(Icon, { name: 'plus', size: 16 }),
+        button({ className: 'gb-new-btn', onClick: onNew },
+          renderIcon('plus', 16),
           h('span', null, t('newTask')),
-          h('span', { className: 'gb-new-kbd' }, 'Ctrl N'),
+          span('gb-new-kbd', 'Ctrl N'),
         ),
-        h('button', {
-          type: 'button', className: 'gb-overview-entry', onClick: onOverview,
+        button({
+          className: 'gb-overview-entry', onClick: onOverview,
           'aria-label': t('overviewOpen'), 'aria-haspopup': 'dialog',
         },
-          h('span', { className: 'gb-overview-heading' },
-            h(Icon, { name: 'activity', size: 15 }), t('overview'),
-            h(Icon, { name: 'chevronRight', size: 14 }),
+          span('gb-overview-heading',
+            renderIcon('activity', 15), t('overview'),
+            renderIcon('chevronRight', 14),
           ),
           h(QuotaMeter, { quota, t, compact: true }),
         ),
-        h(
-          'div',
-          { className: 'gb-section-label' },
+        div('gb-section-label',
           h('span', null, t('tasks')),
-          h('span', { className: 'gb-section-count' }, visibleThreads.length),
-          h(
-            'button',
-            { type: 'button', className: 'gb-section-action', onClick: onNewGroup, title: t('newGroup') },
-            h(Icon, { name: 'plus', size: 11 }),
+          span('gb-section-count', visibleThreads.length),
+          button({ className: 'gb-section-action', onClick: () => onNewGroup(null), title: t('newGroup') },
+            renderIcon('plus', 11),
             h('span', null, t('group')),
           ),
         ),
@@ -3994,7 +2966,7 @@ window.__ModuleLoader__.load({
           'div',
           { className: 'gb-thread-list', role: 'list' },
           visibleThreads.length === 0
-            ? h('div', { className: 'gb-thread-empty' }, t('noTasks'))
+            ? div('gb-thread-empty', t('noTasks'))
             : visibleThreads.map((thread) =>
                 h(
                   'div',
@@ -4031,124 +3003,91 @@ window.__ModuleLoader__.load({
                     },
                     onDragEnd: () => setDragId(null),
                   },
-                  h(
-                    'button',
-                    {
-                      type: 'button',
-                      className: 'gb-thread-main',
-                      onClick: () => onSelect(thread.id),
-                      title: thread.title,
-                    },
-                    h(
-                      'span',
-                      { className: 'gb-thread-icon' },
+                  button({
+                    className: 'gb-thread-main',
+                    onClick: () => onSelect(thread.id),
+                    title: thread.title,
+                  },
+                    span('gb-thread-icon',
                       thread.running
                         ? h(Spinner, { size: 13 })
                         : thread.kind === 'group' && thread.emoji
                           ? thread.emoji
-                          : h(Icon, {
-                              name: thread.kind === 'group' ? 'agents' : thread.kind === 'routine' ? 'clock' : 'message',
-                              size: 17,
-                            }),
+                          : renderIcon(thread.kind === 'group' ? 'agents' : thread.kind === 'routine' ? 'clock' : 'message', 17),
                     ),
-                    h(
-                      'span',
-                      { className: 'gb-thread-text' },
-                      h(
-                        'span',
-                        { className: 'gb-thread-title' },
+                    span('gb-thread-text',
+                      span('gb-thread-title',
                         thread.kind === 'routine' ? `${t('taskRoutine')} · ` : '',
                         thread.title || (thread.kind === 'group' ? t('newGroup') : t('untitled')),
                       ),
-                      h(
-                        'span',
-                        { className: 'gb-thread-meta' },
+                      span('gb-thread-meta',
                         draftIds.has(thread.id) ? h('b', { className: 'gb-draft-flag' }, t('overviewDraft')) : null,
                         thread.running
                           ? t('taskRunning')
                           : thread.kind === 'group'
                             ? `${t('groupMembersCount', { n: (thread.members || []).length })} · ${formatRelative(thread.updatedAt, t)}`
                             : formatRelative(thread.updatedAt, t),
-                        h(
-                          'span',
-                          { className: `gb-thread-difficulty is-${thread.difficulty || 'standard'}` },
+                        span(`gb-thread-difficulty is-${thread.difficulty || 'standard'}`,
                           t(thread.difficulty === 'simple' ? 'difficultySimple' : thread.difficulty === 'hard' ? 'difficultyHard' : 'difficultyStandard'),
                         ),
                       ),
                     ),
                   ),
-                  h(
-                    'button',
-                    {
-                      type: 'button',
-                      className: `gb-thread-pin${thread.pinned ? ' is-pinned' : ''}`,
-                      onClick: (event) => {
-                        event.stopPropagation()
-                        onPin?.(thread)
-                      },
-                      title: thread.pinned ? t('unpin') : t('pin'),
-                      'aria-label': thread.pinned ? t('unpin') : t('pin'),
+                  button({
+                    className: `gb-thread-pin${thread.pinned ? ' is-pinned' : ''}`,
+                    onClick: (event) => {
+                      event.stopPropagation()
+                      onPin?.(thread)
                     },
+                    title: thread.pinned ? t('unpin') : t('pin'),
+                    'aria-label': thread.pinned ? t('unpin') : t('pin'),
+                  },
                     thread.pinned ? '★' : '☆',
                   ),
-                  h(
-                    'button',
-                    {
-                      type: 'button',
-                      className: 'gb-thread-delete',
-                      onClick: (event) => {
-                        event.stopPropagation()
-                        onDelete(thread)
-                      },
-                      title: t('delete'),
-                      'aria-label': t('delete'),
+                  button({
+                    className: 'gb-thread-delete',
+                    onClick: (event) => {
+                      event.stopPropagation()
+                      onDelete(thread)
                     },
-                    h(Icon, { name: 'trash', size: 13 }),
+                    title: t('delete'),
+                    'aria-label': t('delete'),
+                  },
+                    renderIcon('trash', 13),
                   ),
                 ),
               ),
         ),
         archivedCount > 0
-          ? h(
-              'button',
-              {
-                type: 'button',
-                className: 'gb-thread-archived-toggle',
-                onClick: () => setShowArchived((value) => !value),
-              },
+          ? button({
+              className: 'gb-thread-archived-toggle',
+              onClick: () => setShowArchived((value) => !value),
+            },
               showArchived ? t('hideArchived') : t('showArchived', { n: archivedCount }),
             )
           : null,
-        h('div', { className: 'gb-rail-grow' }),
-        h(
-          'div',
-          { className: 'gb-rail-foot' },
-          h(
-            'button',
-            { type: 'button', className: 'gb-rail-foot-btn', onClick: onTeam },
-            h(Icon, { name: 'agents', size: 15 }),
+        div('gb-rail-grow'),
+        div('gb-rail-foot',
+          button({ className: 'gb-rail-foot-btn', onClick: onTeam },
+            renderIcon('agents', 15),
             h('span', null, t('teamTemplate')),
           ),
-          h(
-            'button',
-            { type: 'button', className: 'gb-rail-foot-btn', onClick: onMemory },
-            h(Icon, { name: 'brain', size: 15 }),
+          button({ className: 'gb-rail-foot-btn', onClick: onMemory },
+            renderIcon('brain', 15),
             h('span', null, t('memory')),
           ),
-          h(
-            'button',
-            { type: 'button', className: 'gb-rail-foot-btn', onClick: onGuide },
-            h(Icon, { name: 'help', size: 15 }),
+          button({ className: 'gb-rail-foot-btn', onClick: onGuide },
+            renderIcon('help', 15),
             h('span', null, t('guideOpen')),
           ),
-          h('div', { className: 'gb-host-line' },
-            h(Icon, { name: 'computer', size: 15 }),
+          div('gb-host-line',
+            renderIcon('computer', 15),
             h('span', null, bot?.host || t('localAccess')),
             bot?.platform && h('span', null, bot.platform),
           ),
         ),
       )
-    }
+    })
 
     function GuideModal({ step, onStep, onClose, onCreate, onAdd, t }) {
       const modalRef = useFocusTrap()
@@ -4188,25 +3127,17 @@ window.__ModuleLoader__.load({
         h(
           'div',
           { ref: modalRef, className: 'gb-guide', onClick: (event) => event.stopPropagation() },
-          h(
-            'div',
-            { className: 'gb-guide-head' },
+          div('gb-guide-head',
             h(Orb, { size: 42 }),
-            h(
-              'div',
-              { className: 'gb-guide-headings' },
-              h('span', { className: 'gb-guide-kicker' }, t('guideKicker')),
+            div('gb-guide-headings',
+              span('gb-guide-kicker', t('guideKicker')),
               h('h2', null, t('guideTitle')),
             ),
-            h(
-              'button',
-              { type: 'button', className: 'gb-icon-btn', onClick: onClose, 'aria-label': t('close') },
-              h(Icon, { name: 'close', size: 14 }),
+            button({ className: 'gb-icon-btn', onClick: onClose, 'aria-label': t('close') },
+              renderIcon('close', 14),
             ),
           ),
-          h(
-            'div',
-            { className: 'gb-guide-progress' },
+          div('gb-guide-progress',
             steps.map((item, index) =>
               h(
                 'button',
@@ -4218,49 +3149,39 @@ window.__ModuleLoader__.load({
                   'aria-label': item.title,
                   'aria-current': step === index ? 'step' : undefined,
                 },
-                index < step ? h(Icon, { name: 'check', size: 15 }) : String(index + 1),
+                index < step ? renderIcon('check', 15) : String(index + 1),
               ),
             ),
           ),
-          h(
-            'div',
-            { className: 'gb-guide-body' },
-            h('span', { className: 'gb-guide-step' }, `${String(step + 1).padStart(2, '0')} / ${String(steps.length).padStart(2, '0')}`),
+          div('gb-guide-body',
+            span('gb-guide-step', `${String(step + 1).padStart(2, '0')} / ${String(steps.length).padStart(2, '0')}`),
             h('h3', null, current.title),
             h('p', null, current.body),
             h(
               'ul',
               { className: 'gb-guide-list' },
-              current.bullets.map((item) => h('li', { key: item }, h(Icon, { name: 'check', size: 12 }), h('span', null, item))),
+              current.bullets.map((item) => h('li', { key: item }, renderIcon('check', 12), h('span', null, item))),
             ),
             current.action
-              ? h(
-                  'button',
-                  {
-                    type: 'button',
-                    className: 'gb-guide-action',
-                    onClick: current.action.onClick,
-                  },
+              ? button({
+                  className: 'gb-guide-action',
+                  onClick: current.action.onClick,
+                },
                   current.action.label,
-                  h(Icon, { name: 'chevronRight', size: 13 }),
+                  renderIcon('chevronRight', 13),
                 )
               : null,
           ),
-          h(
-            'div',
-            { className: 'gb-guide-foot' },
-            h('button', { type: 'button', className: 'gb-small-btn', onClick: onClose }, t('guideSkip')),
-            h('div', { className: 'gb-guide-foot-right' },
+          div('gb-guide-foot',
+            button({ className: 'gb-small-btn', onClick: onClose }, t('guideSkip')),
+            div('gb-guide-foot-right',
               step > 0
-                ? h('button', { type: 'button', className: 'gb-small-btn', onClick: () => onStep(step - 1) }, t('guidePrev'))
+                ? button({ className: 'gb-small-btn', onClick: () => onStep(step - 1) }, t('guidePrev'))
                 : null,
-              h(
-                'button',
-                {
-                  type: 'button',
-                  className: 'gb-small-btn is-primary',
-                  onClick: step >= steps.length - 1 ? onClose : () => onStep(step + 1),
-                },
+              button({
+                className: 'gb-small-btn is-primary',
+                onClick: step >= steps.length - 1 ? onClose : () => onStep(step + 1),
+              },
                 step >= steps.length - 1 ? t('guideDone') : t('guideNext'),
               ),
             ),
@@ -4298,18 +3219,15 @@ window.__ModuleLoader__.load({
       return h(
         'div',
         { className: 'gb-toast', role: 'status', 'aria-live': 'polite' },
-        h(Icon, { name: 'spark', size: 14 }),
-        h('span', { className: 'gb-toast-text' }, message),
-        h(
-          'button',
-          {
-            type: 'button',
-            className: 'gb-toast-close',
-            onClick: onClose,
-            'aria-label': t('close'),
-            title: t('close'),
-          },
-          h(Icon, { name: 'close', size: 12 }),
+        renderIcon('spark', 14),
+        span('gb-toast-text', message),
+        button({
+          className: 'gb-toast-close',
+          onClick: onClose,
+          'aria-label': t('close'),
+          title: t('close'),
+        },
+          renderIcon('close', 12),
         ),
       )
     }
@@ -4322,22 +3240,16 @@ window.__ModuleLoader__.load({
         .map((item) => toolIntent(item, t))
         .filter(Boolean)
       const visibleReason = cleanProblemReason(reason) || t('problemUnknown')
-      return h(
-        'div',
-        { className: 'gb-problem' },
-        h('div', { className: 'gb-problem-icon' }, h(Icon, { name: 'alert', size: 16 })),
-        h(
-          'div',
-          { className: 'gb-problem-body' },
-          h('div', { className: 'gb-problem-title' }, t('problemTitle')),
+      return div('gb-problem',
+        div('gb-problem-icon', renderIcon('alert', 16)),
+        div('gb-problem-body',
+          div('gb-problem-title', t('problemTitle')),
           h('p', { className: 'gb-problem-reason' }, visibleReason),
-          tried.length ? h('div', { className: 'gb-problem-tried' }, `${t('problemTried')}：${tried.join(' · ')}`) : null,
-          h(
-            'div',
-            { className: 'gb-problem-actions' },
-            h('button', { type: 'button', className: 'gb-small-btn', onClick: onRetry }, t('problemRetry')),
-            h('button', { type: 'button', className: 'gb-small-btn', onClick: onRephrase }, t('problemRephrase')),
-            h('button', { type: 'button', className: 'gb-small-btn', onClick: onCopy }, t('problemCopy')),
+          tried.length ? div('gb-problem-tried', `${t('problemTried')}：${tried.join(' · ')}`) : null,
+          div('gb-problem-actions',
+            button({ className: 'gb-small-btn', onClick: onRetry }, t('problemRetry')),
+            button({ className: 'gb-small-btn', onClick: onRephrase }, t('problemRephrase')),
+            button({ className: 'gb-small-btn', onClick: onCopy }, t('problemCopy')),
           ),
           reason
             ? h(
@@ -4390,37 +3302,26 @@ window.__ModuleLoader__.load({
             'aria-label': t('replayTitle'),
             onClick: (event) => event.stopPropagation(),
           },
-          h(
-            'div',
-            { className: 'gb-modal-head' },
-            h('div', null, h('div', { className: 'gb-modal-title' }, t('replayTitle')), h('div', { className: 'gb-modal-sub' }, `${index + 1} / ${timeline.length}`)),
-            h('button', { type: 'button', className: 'gb-icon-btn', onClick: onClose, 'aria-label': t('close') }, h(Icon, { name: 'close', size: 15 })),
+          div('gb-modal-head',
+            h('div', null, div('gb-modal-title', t('replayTitle')), div('gb-modal-sub', `${index + 1} / ${timeline.length}`)),
+            button({ className: 'gb-icon-btn', onClick: onClose, 'aria-label': t('close') }, renderIcon('close', 15)),
           ),
-          h(
-            'div',
-            { className: 'gb-replay-body' },
+          div('gb-replay-body',
             !current
-              ? h('div', { className: 'gb-replay-empty' }, t('replayEmpty'))
-              : h(
-                  'div',
-                  { className: 'gb-replay-item' },
-                  h('div', { className: `gb-replay-author${current.kind === 'user' ? ' is-user' : ''}` }, current.kind === 'user' ? t('replyYou') : current.speaker?.name || t('replayBot')),
-                  h('div', { className: 'gb-replay-text' }, current.text),
+              ? div('gb-replay-empty', t('replayEmpty'))
+              : div('gb-replay-item',
+                  div(`gb-replay-author${current.kind === 'user' ? ' is-user' : ''}`, current.kind === 'user' ? t('replyYou') : current.speaker?.name || t('replayBot')),
+                  div('gb-replay-text', current.text),
                 ),
           ),
-          h(
-            'div',
-            { className: 'gb-replay-controls' },
-            h(
-              'button',
-              {
-                type: 'button',
-                className: 'gb-small-btn',
-                onClick: () => {
-                  if (index >= timeline.length - 1) setIndex(0)
-                  setPlaying((value) => !value)
-                },
+          div('gb-replay-controls',
+            button({
+              className: 'gb-small-btn',
+              onClick: () => {
+                if (index >= timeline.length - 1) setIndex(0)
+                setPlaying((value) => !value)
               },
+            },
               playing ? t('replayPause') : t('replayPlay'),
             ),
             h('input', {
@@ -4431,11 +3332,20 @@ window.__ModuleLoader__.load({
               onChange: (event) => setIndex(Number(event.target.value)),
               'aria-label': t('replayStep'),
             }),
-            h('button', { type: 'button', className: 'gb-small-btn', onClick: onClose }, t('close')),
+            button({ className: 'gb-small-btn', onClick: onClose }, t('close')),
           ),
         ),
       )
     }
+
+    const themeOptions = [
+      { id: 'dark', label: 'themeDark', hint: 'themeDarkHint' },
+      { id: 'warm', label: 'themeWarm', hint: 'themeWarmHint' },
+      { id: 'ink', label: 'themeInk', hint: 'themeInkHint' },
+      { id: 'aurora', label: 'themeAurora', hint: 'themeMistHint' },
+      { id: 'ember', label: 'themeEmber', hint: 'themeClayHint' },
+    ]
+    const themeOrder = themeOptions.map(({ id }) => id)
 
     function TopBar({ thread, model, running, channel, onManage, onRename, onSearch, onExport, onPins, onReplay, onToggleRail, onReset, archived, onArchive, theme, onTheme, t }) {
       const difficulty = ['simple', 'standard', 'hard'].includes(thread?.difficulty) ? thread.difficulty : 'standard'
@@ -4450,13 +3360,6 @@ window.__ModuleLoader__.load({
         toolbarRef.current?.querySelector('[aria-expanded="true"]')?.focus()
         setPopup(null)
       }
-      const themeOptions = [
-        { id: 'dark', label: 'themeDark', hint: 'themeDarkHint' },
-        { id: 'warm', label: 'themeWarm', hint: 'themeWarmHint' },
-        { id: 'ink', label: 'themeInk', hint: 'themeInkHint' },
-        { id: 'aurora', label: 'themeAurora', hint: 'themeMistHint' },
-        { id: 'ember', label: 'themeEmber', hint: 'themeClayHint' },
-      ]
       const currentTheme = themeOptions.find((item) => item.id === theme) || themeOptions[0]
       useEffect(() => {
         if (!popup) return undefined
@@ -4489,16 +3392,12 @@ window.__ModuleLoader__.load({
       return h(
         'header',
         { className: 'gb-topbar' },
-        h('button', {
-          type: 'button', className: 'gb-icon-btn gb-rail-toggle', onClick: onToggleRail,
+        button({
+          className: 'gb-icon-btn gb-rail-toggle', onClick: onToggleRail,
           title: t('tasks'), 'aria-label': t('tasks'),
-        }, h(Icon, { name: 'rail', size: 19 })),
-        h(
-          'div',
-          { className: 'gb-topbar-left' },
-          h(
-            'div',
-            { className: 'gb-topbar-title' },
+        }, renderIcon('rail', 19)),
+        div('gb-topbar-left',
+          div('gb-topbar-title',
             editing
               ? h('input', {
                   className: 'gb-topbar-input',
@@ -4517,22 +3416,18 @@ window.__ModuleLoader__.load({
                   { className: 'gb-topbar-name', onDoubleClick: beginRename, title: t('renameHint') },
                   title,
                 ),
-            h(
-              'div',
-              { className: 'gb-topbar-status' },
+            div('gb-topbar-status',
               h(StatusDot, { running }),
               h('span', null, running ? t('taskRunning') : t('taskIdle')),
-              h('span', { className: 'gb-sep' }, '·'),
+              span('gb-sep', '·'),
               channel
                 ? h('span', null, t('groupMembersCount', { n: members.length }))
-                : h('span', { className: 'gb-mono' }, model || t('modelAuto')),
+                : span('gb-mono', model || t('modelAuto')),
               h('span', { className: `gb-difficulty-pill is-${difficulty}`, title: t('difficulty') }, t(difficultyKey)),
             ),
           ),
           channel
-            ? h(
-                'div',
-                { className: 'gb-topbar-members' },
+            ? div('gb-topbar-members',
                 members.map((member) =>
                   h(
                     'span',
@@ -4542,10 +3437,8 @@ window.__ModuleLoader__.load({
                   ),
                 ),
                 onManage
-                  ? h(
-                      'button',
-                      { type: 'button', className: 'gb-topbar-manage', onClick: onManage, title: t('editGroup') },
-                      h(Icon, { name: 'pencil', size: 11 }),
+                  ? button({ className: 'gb-topbar-manage', onClick: onManage, title: t('editGroup') },
+                      renderIcon('pencil', 11),
                       h('span', null, t('editGroup')),
                     )
                   : null,
@@ -4555,27 +3448,22 @@ window.__ModuleLoader__.load({
         h(
           'div',
           { className: 'gb-topbar-meta', ref: toolbarRef },
-          onSearch && h('button', {
-            type: 'button', className: 'gb-icon-btn', title: t('searchTitle'), 'aria-label': t('searchTitle'),
+          onSearch && button({
+            className: 'gb-icon-btn', title: t('searchTitle'), 'aria-label': t('searchTitle'),
             onClick: () => { setPopup(null); onSearch() },
-          }, h(Icon, { name: 'search', size: 18 })),
-          h(
-            'div',
-            { className: 'gb-theme-picker' },
-            h(
-              'button',
-              {
-                type: 'button',
-                className: 'gb-theme-trigger',
-                onClick: () => setPopup(themeOpen ? null : 'theme'),
-                'aria-haspopup': 'listbox',
-                'aria-expanded': themeOpen,
-                'aria-label': t('theme') + ' · ' + t(currentTheme.label),
-                title: t('theme') + ' · ' + t(currentTheme.label),
-              },
-              h('span', { className: `gb-theme-swatch is-${theme}` }),
-              h('span', { className: 'gb-theme-label' }, t(currentTheme.label)),
-              h(Icon, { name: 'chevronDown', size: 13 }),
+          }, renderIcon('search', 18)),
+          div('gb-theme-picker',
+            button({
+              className: 'gb-theme-trigger',
+              onClick: () => setPopup(themeOpen ? null : 'theme'),
+              'aria-haspopup': 'listbox',
+              'aria-expanded': themeOpen,
+              'aria-label': t('theme') + ' · ' + t(currentTheme.label),
+              title: t('theme') + ' · ' + t(currentTheme.label),
+            },
+              span(`gb-theme-swatch is-${theme}`),
+              span('gb-theme-label', t(currentTheme.label)),
+              renderIcon('chevronDown', 13),
             ),
             themeOpen
               ? h(
@@ -4609,26 +3497,24 @@ window.__ModuleLoader__.load({
                           dismiss()
                         },
                       },
-                      h('span', { className: `gb-theme-swatch is-${option.id}` }),
-                      h(
-                        'span',
-                        { className: 'gb-theme-option-text' },
+                      span(`gb-theme-swatch is-${option.id}`),
+                      span('gb-theme-option-text',
                         h('strong', null, t(option.label)),
                         h('small', null, t(option.hint)),
                       ),
-                      theme === option.id ? h(Icon, { name: 'check', size: 12 }) : null,
+                      theme === option.id ? renderIcon('check', 12) : null,
                     ),
                   ),
                 )
               : null,
           ),
-          h('div', { className: 'gb-more' },
-            h('button', {
-              type: 'button', className: 'gb-icon-btn gb-more-trigger',
+          div('gb-more',
+            button({
+              className: 'gb-icon-btn gb-more-trigger',
               'aria-label': t('moreActions'), title: t('moreActions'), 'aria-expanded': popup === 'more',
               onClick: () => setPopup(popup === 'more' ? null : 'more'),
             }, h(Icon, { name: 'dots', size: 20, strokeWidth: 3 })),
-            popup === 'more' && h('div', { className: 'gb-more-pop' },
+            popup === 'more' && div('gb-more-pop',
               [
                 ['pencil', 'rename', beginRename],
                 ['pin', 'pinsTitle', onPins],
@@ -4638,7 +3524,7 @@ window.__ModuleLoader__.load({
                 ['refresh', 'reset', onReset],
               ].map(([icon, label, action]) => action && h('button', {
                 key: label, type: 'button', onClick: () => { dismiss(); action() },
-              }, h(Icon, { name: icon, size: 17 }), t(label))),
+              }, renderIcon(icon, 17), t(label))),
             ),
           ),
         ),
@@ -4754,8 +3640,7 @@ window.__ModuleLoader__.load({
       }, [templatesOpen])
       const submit = () => {
         if (uploading || sending) return
-        const text = String(value || '').trim()
-        if (text || attached.length > 0) onSend(text, attached, difficulty)
+        if (String(value || '').trim() || attached.length > 0) onSend(value, attached, difficulty)
       }
 
       const filesFromClipboard = (event) => {
@@ -4829,11 +3714,7 @@ window.__ModuleLoader__.load({
           document.removeEventListener('paste', onPaste)
         }
       }, [inputRef, onUpload])
-      return h(
-        'div',
-        {
-          className: 'gb-composer-wrap',
-        },
+      return div('gb-composer-wrap',
         h(
           'div',
           {
@@ -4857,10 +3738,8 @@ window.__ModuleLoader__.load({
             onPaste: handlePaste,
           },
           dragging
-            ? h(
-                'div',
-                { className: 'gb-drop-overlay' },
-                h(Icon, { name: 'paperclip', size: 15 }),
+            ? div('gb-drop-overlay',
+                renderIcon('paperclip', 15),
                 h('span', null, t('dropHint')),
               )
             : null,
@@ -4875,49 +3754,37 @@ window.__ModuleLoader__.load({
             },
           }),
           quote
-            ? h(
-                'div',
-                { className: 'gb-compose-quote' },
-                h(
-                  'span',
-                  { className: 'gb-compose-quote-label' },
+            ? div('gb-compose-quote',
+                span('gb-compose-quote-label',
                   `${t('quote')} ${quote.name || t('replyYou')}`,
                 ),
                 h('p', null, quote.text),
-                h(
-                  'button',
-                  {
-                    type: 'button',
-                    className: 'gb-compose-quote-clear',
-                    onClick: onClearQuote,
-                    title: t('cancel'),
-                    'aria-label': t('cancel'),
-                  },
+                button({
+                  className: 'gb-compose-quote-clear',
+                  onClick: onClearQuote,
+                  title: t('cancel'),
+                  'aria-label': t('cancel'),
+                },
                   '×',
                 ),
               )
             : null,
           attached.length > 0
-            ? h(
-                'div',
-                { className: 'gb-attach-list' },
+            ? div('gb-attach-list',
                 attached.map((file) =>
                   h(
                     'span',
                     { className: 'gb-attach-chip', key: file.path || file.name },
                     file.preview
                       ? h('img', { className: 'gb-attach-thumb', src: file.preview, alt: file.name })
-                      : h(Icon, { name: 'file', size: 11 }),
+                      : renderIcon('file', 11),
                     h('span', { className: 'gb-attach-name', title: file.path }, file.name),
-                    h(
-                      'button',
-                      {
-                        type: 'button',
-                        className: 'gb-attach-remove',
-                        onClick: () => onRemoveAttachment(file.path),
-                        title: t('removeAttachment'),
-                        'aria-label': t('removeAttachment'),
-                      },
+                    button({
+                      className: 'gb-attach-remove',
+                      onClick: () => onRemoveAttachment(file.path),
+                      title: t('removeAttachment'),
+                      'aria-label': t('removeAttachment'),
+                    },
                       '×',
                     ),
                   ),
@@ -4925,9 +3792,7 @@ window.__ModuleLoader__.load({
               )
             : null,
           mentionOptions.length > 0
-            ? h(
-                'div',
-                { className: 'gb-mention-pop' },
+            ? div('gb-mention-pop',
                 mentionOptions.map((member) =>
                   h(
                     'button',
@@ -4940,9 +3805,9 @@ window.__ModuleLoader__.load({
                         pickMention(member)
                       },
                     },
-                    h('span', { className: 'gb-mention-avatar' }, member.emoji || '◉'),
-                    h('span', { className: 'gb-mention-name' }, member.name),
-                    h('span', { className: 'gb-mention-role' }, member.modelLabel || ''),
+                    span('gb-mention-avatar', member.emoji || '◉'),
+                    span('gb-mention-name', member.name),
+                    span('gb-mention-role', member.modelLabel || ''),
                   ),
                 ),
               )
@@ -4977,13 +3842,9 @@ window.__ModuleLoader__.load({
             },
           ),
           templatesOpen
-            ? h(
-                'div',
-                { className: 'gb-template-menu' },
-                h(
-                  'div',
-                  { className: 'gb-template-head' },
-                  h(Icon, { name: 'spark', size: 13 }),
+            ? div('gb-template-menu',
+                div('gb-template-head',
+                  renderIcon('spark', 13),
                   h('span', null, t('templateTitle')),
                 ),
                 templates.map((template) =>
@@ -4995,40 +3856,35 @@ window.__ModuleLoader__.load({
                       className: 'gb-template-item',
                       onClick: () => applyTemplate(template),
                     },
-                    h(Icon, { name: template.icon, size: 14 }),
+                    renderIcon(template.icon, 14),
                     h('span', null, t(template.title)),
                   ),
                 ),
               )
             : null,
-          h(
-            'div',
-            { className: 'gb-composer-row' },
-            h('div', { className: 'gb-composer-tools' },
-              h(
-                'button',
-                {
-                  type: 'button',
-                  className: 'gb-attach-btn',
-                  onClick: () => fileRef.current?.click(),
-                  disabled: uploading,
-                  title: uploading ? t('uploading') : `${t('attach')} · ${t('pasteHint')}`,
-                  'aria-label': t('attach'),
-                },
-                uploading ? h('span', { className: 'gb-attach-busy' }) : h(Icon, { name: 'paperclip', size: 19 }),
+          div('gb-composer-row',
+            div('gb-composer-tools',
+              button({
+                className: 'gb-attach-btn',
+                onClick: () => fileRef.current?.click(),
+                disabled: uploading,
+                title: uploading ? t('uploading') : `${t('attach')} · ${t('pasteHint')}`,
+                'aria-label': t('attach'),
+              },
+                uploading ? span('gb-attach-busy') : renderIcon('paperclip', 19),
               ),
-              h('button', {
-                type: 'button', className: 'gb-foot-btn gb-template-toggle',
+              button({
+                className: 'gb-foot-btn gb-template-toggle',
                 onClick: () => setTemplatesOpen((open) => !open),
                 title: t('templateTitle'), 'aria-label': t('templateTitle'), 'aria-expanded': templatesOpen,
-              }, h(Icon, { name: 'sparkles', size: 17 }), h('span', null, t('template'))),
-              h('button', {
-                type: 'button', className: 'gb-foot-btn gb-desktop-toggle', onClick: onToggleComputer,
+              }, renderIcon('sparkles', 17), h('span', null, t('template'))),
+              button({
+                className: 'gb-foot-btn gb-desktop-toggle', onClick: onToggleComputer,
                 title: desktop ? t('desktopMode') : t('computer'),
                 'aria-label': [desktopLabel, desktopProgress].filter(Boolean).join(' · '),
                 'aria-expanded': desktopOpen,
               },
-                h(Icon, { name: 'computer', size: 17 }),
+                renderIcon('computer', 17),
                 h('span', null, desktopLabel),
                 desktopProgress && h('span', { className: 'gb-desktop-live', title: desktopProgress },
                   h('span', null, desktopProgress),
@@ -5036,53 +3892,41 @@ window.__ModuleLoader__.load({
                 ),
               ),
             ),
-            h(
-              'div',
-              { className: 'gb-composer-actions' },
+            div('gb-composer-actions',
               dictationAvailable
-                ? h(
-                    'button',
-                    {
-                      type: 'button',
-                      className: `gb-attach-btn${dictating ? ' is-listening' : ''}`,
-                      onClick: onDictate,
-                      title: dictating ? t('voiceStop') : t('dictate'),
-                      'aria-label': dictating ? t('voiceStop') : t('dictate'),
-                    },
-                    h(Icon, { name: 'mic', size: 18 }),
+                ? button({
+                    className: `gb-attach-btn${dictating ? ' is-listening' : ''}`,
+                    onClick: onDictate,
+                    title: dictating ? t('voiceStop') : t('dictate'),
+                    'aria-label': dictating ? t('voiceStop') : t('dictate'),
+                  },
+                    renderIcon('mic', 18),
                   )
                 : null,
               running
-                ? h(
-                    'button',
-                    { type: 'button', className: 'gb-stop-btn', onClick: onStop, disabled: stopping, title: t('stopHint'), 'aria-label': t('stop') },
-                    h(Icon, { name: 'stop', size: 14 }),
+                ? button({ className: 'gb-stop-btn', onClick: onStop, disabled: stopping, title: t('stopHint'), 'aria-label': t('stop') },
+                    renderIcon('stop', 14),
                     h('span', null, stopping ? t('stopping') : t('stop')),
                   )
                 : null,
-              h(
-                'button',
-                {
-                  type: 'button',
-                  className: 'gb-send-btn',
-                  onClick: submit,
-                  disabled: (!String(value || '').trim() && attached.length === 0) || uploading || sending,
-                  title: sendMode === 'steer' ? t('steerHint') : t('send'),
-                  'aria-label': t('send'),
-                },
+              button({
+                className: 'gb-send-btn',
+                onClick: submit,
+                disabled: (!String(value || '').trim() && attached.length === 0) || uploading || sending,
+                title: sendMode === 'steer' ? t('steerHint') : t('send'),
+                'aria-label': t('send'),
+              },
                 h(Icon, { name: 'send', size: 20, strokeWidth: 2 }),
               ),
             ),
           ),
         ),
-        h(
-          'div',
-          { className: 'gb-composer-foot' },
-          h('div', { className: 'gb-foot-left' },
+        div('gb-composer-foot',
+          div('gb-foot-left',
             h(
               'div',
               { className: 'gb-difficulty', role: 'group', 'aria-label': t('difficulty') },
-              h('span', { className: 'gb-difficulty-label' }, t('difficulty')),
+              span('gb-difficulty-label', t('difficulty')),
               difficultyOptions.map((option) =>
                 h(
                   'button',
@@ -5098,13 +3942,13 @@ window.__ModuleLoader__.load({
                 ),
               ),
             ),
-            h('button', {
-              type: 'button', className: 'gb-foot-icon', onClick: onToggleVoice, title: t('voice'),
+            button({
+              className: 'gb-foot-icon', onClick: onToggleVoice, title: t('voice'),
               'aria-label': t('voice'), 'aria-pressed': voice,
-            }, h(Icon, { name: voice ? 'speaker' : 'speakerOff', size: 16 })),
+            }, renderIcon(voice ? 'speaker' : 'speakerOff', 16)),
             admin
               ? h('span', { className: 'gb-admin-pill', title: t('adminModeHint') }, t('adminMode'))
-              : h('span', { className: 'gb-access-pill' }, h('span', { className: 'gb-signal' }), t('fullAccess')),
+              : span('gb-access-pill', span('gb-signal'), t('fullAccess')),
           ),
           h('span', { className: 'gb-composer-note', title: t('sendHint') },
             running ? t('steerHint') : t('hint')),
@@ -5114,12 +3958,10 @@ window.__ModuleLoader__.load({
 
     function StatBar({ label, value, detail, t }) {
       const percent = Math.max(0, Math.min(100, Number(value) || 0))
-      return h(
-        'div',
-        { className: 'gb-stat' },
-        h('div', { className: 'gb-stat-head' }, h('span', null, label), h('span', { className: 'gb-mono' }, `${Math.round(percent)}%`)),
-        h('div', { className: 'gb-bar' }, h('div', { className: 'gb-bar-fill', style: { width: `${percent}%` } })),
-        detail ? h('div', { className: 'gb-stat-detail' }, detail) : null,
+      return div('gb-stat',
+        div('gb-stat-head', h('span', null, label), span('gb-mono', `${Math.round(percent)}%`)),
+        div('gb-bar', h('div', { className: 'gb-bar-fill', style: { width: `${percent}%` } })),
+        detail ? div('gb-stat-detail', detail) : null,
       )
     }
 
@@ -5190,12 +4032,8 @@ window.__ModuleLoader__.load({
       }
 
       const canShowImage = !imgError && screen.available && !share
-      return h(
-        'div',
-        { className: 'gb-screen-card' },
-        h(
-          'div',
-          { className: 'gb-screen' },
+      return div('gb-screen-card',
+        div('gb-screen',
           canShowImage
             ? h('img', {
                 key: `${tick}-${nonce}`,
@@ -5205,39 +4043,37 @@ window.__ModuleLoader__.load({
               })
             : share
               ? h('video', { ref: videoRef, muted: true, playsInline: true, autoPlay: true })
-              : h(
-                  'div',
-                  { className: 'gb-screen-empty' },
-                  h(Icon, { name: 'computer', size: 32 }),
-                  h('div', { className: 'gb-screen-empty-title' }, t('screenUnavailable')),
-                  h('div', { className: 'gb-screen-empty-sub' }, t(shareError ? 'shareFailed' : 'screenHint')),
+              : div('gb-screen-empty',
+                  renderIcon('computer', 32),
+                  div('gb-screen-empty-title', t('screenUnavailable')),
+                  div('gb-screen-empty-sub', t(shareError ? 'shareFailed' : 'screenHint')),
                 ),
         ),
-        h('div', { className: 'gb-screen-bottom' },
-          h('span', { className: 'gb-screen-note' },
+        div('gb-screen-bottom',
+          span('gb-screen-note',
             share
-              ? h('span', { className: 'gb-live-tag' }, h('span', { className: 'gb-signal' }), t('sharingScreen'))
+              ? span('gb-live-tag', span('gb-signal'), t('sharingScreen'))
               : canShowImage ? screen.sourceName || t('computer') : t('screenLocalOnly'),
           ),
           share
-            ? h('button', {
-                type: 'button', className: 'gb-screen-btn', onClick: () => { stopShare(); setShare(null) },
-              }, h(Icon, { name: 'close', size: 15 }), t('disconnectScreen'))
-            : h('span', { className: 'gb-screen-actions' },
-                h('button', {
-                  type: 'button', className: 'gb-screen-btn', title: t('refresh'), 'aria-label': t('refresh'),
+            ? button({
+                className: 'gb-screen-btn', onClick: () => { stopShare(); setShare(null) },
+              }, renderIcon('close', 15), t('disconnectScreen'))
+            : span('gb-screen-actions',
+                button({
+                  className: 'gb-screen-btn', title: t('refresh'), 'aria-label': t('refresh'),
                   onClick: () => {
                     setNonce((value) => value + 1)
                     setImgError(false)
                     onRefresh?.()
                   },
-                }, h(Icon, { name: 'refresh', size: 16 })),
-                !canShowImage && h('button', {
-                  type: 'button', className: 'gb-screen-btn', onClick: startShare, disabled: requesting,
+                }, renderIcon('refresh', 16)),
+                !canShowImage && button({
+                  className: 'gb-screen-btn', onClick: startShare, disabled: requesting,
                 }, requesting && h(Spinner, { size: 13 }), t('connectScreen')),
               ),
         ),
-        (share || canShowImage) && h('div', { className: 'gb-screen-note' }, t('screenLocalOnly')),
+        (share || canShowImage) && div('gb-screen-note', t('screenLocalOnly')),
       )
     }
 
@@ -5278,12 +4114,12 @@ window.__ModuleLoader__.load({
       const [summary, warn] = desktopStatus(report, t)
       return h('div', { className: 'gb-deck-scroll gb-desktop', 'aria-label': t('desktop') },
         h('section', { className: 'gb-desktop-connection' },
-          h('div', { className: 'gb-desktop-title' },
+          div('gb-desktop-title',
             h('strong', null, 'Computer Use'),
-            h('span', { className: ready ? 'is-ready' : 'is-warn' }, t('desktop_' + info.route)),
+            span(ready ? 'is-ready' : 'is-warn', t('desktop_' + info.route)),
           ),
-          h('div', { className: 'gb-desktop-model gb-mono' }, info.model || t('modelAuto')),
-          h('div', { className: 'gb-desktop-chips' },
+          div('gb-desktop-model gb-mono', info.model || t('modelAuto')),
+          div('gb-desktop-chips',
             h('span', null, t(info.skill ? 'desktopSkill' : 'desktopSkillMissing')),
             h('span', null, t(info.systemInput === 'blocked' ? 'desktopBlocked' : 'desktopAsk')),
           ),
@@ -5314,13 +4150,13 @@ window.__ModuleLoader__.load({
                 h('li', { key: index },
                   h('time', null, formatClock(event.at)),
                   h('code', null, event.method),
-                  h('span', { className: ['failed', 'blocked', 'unchanged'].includes(event.status) ? 'is-warn' : '' },
+                  span(['failed', 'blocked', 'unchanged'].includes(event.status) ? 'is-warn' : '',
                     t('desktopStatus_' + event.status)))))
             : h('p', null, t('desktopEmpty')),
         ),
         h('section', null,
           h('button', { className: 'gb-desktop-assert', type: 'button', onClick: onAssert, disabled: locked || !ready || info.mode === 'off' },
-            h(Icon, { name: 'plus', size: 13 }), t('desktopAssert')),
+            renderIcon('plus', 13), t('desktopAssert')),
           h('p', null, t('desktopAssertHint')),
           h('p', null, t('desktopPrivacy')),
         ),
@@ -5331,18 +4167,12 @@ window.__ModuleLoader__.load({
       const [showAllApps, setShowAllApps] = useState(false)
       const apps = computer?.apps || []
       const visibleApps = showAllApps ? apps : apps.slice(0, 5)
-      return h(
-        'div',
-        { className: 'gb-deck-scroll' },
+      return div('gb-deck-scroll',
         h(ScreenCard, { computer, t, onRefresh }),
-        h(
-          'div',
-          { className: 'gb-deck-section' },
-          h(
-            'div',
-            { className: 'gb-deck-section-head' },
+        div('gb-deck-section',
+          div('gb-deck-section-head',
             h('span', null, t('stats')),
-            h('span', { className: 'gb-mono gb-muted' }, computer ? formatClock(computer.ts) : '—'),
+            span('gb-mono gb-muted', computer ? formatClock(computer.ts) : '—'),
           ),
           h(StatBar, {
             label: t('cpu'),
@@ -5366,63 +4196,46 @@ window.__ModuleLoader__.load({
             }),
           ),
         ),
-        h(
-          'div',
-          { className: 'gb-deck-section' },
-          h(
-            'div',
-            { className: 'gb-deck-section-head' },
+        div('gb-deck-section',
+          div('gb-deck-section-head',
             h('span', null, t('apps')),
-            h('span', { className: 'gb-mono gb-muted' }, t('appCount', { n: apps.length })),
+            span('gb-mono gb-muted', t('appCount', { n: apps.length })),
           ),
           apps.length === 0
-            ? h('div', { className: 'gb-deck-empty' }, t('noApps'))
-            : h(
-                'div',
-                { className: 'gb-app-list' },
+            ? div('gb-deck-empty', t('noApps'))
+            : div('gb-app-list',
                 visibleApps.map((app, index) =>
                   h(
                     'div',
                     { className: 'gb-app-row', key: `${app.pid}-${index}` },
-                    h('span', { className: 'gb-app-dot' }),
-                    h(
-                      'span',
-                      { className: 'gb-app-text' },
-                      h('span', { className: 'gb-app-title' }, truncateText(app.title, 38)),
-                      h('span', { className: 'gb-app-name' }, app.name),
+                    span('gb-app-dot'),
+                    span('gb-app-text',
+                      span('gb-app-title', truncateText(app.title, 38)),
+                      span('gb-app-name', app.name),
                     ),
-                    h('span', { className: 'gb-app-cpu' }, app.cpu ? `${app.cpu}s` : ''),
+                    span('gb-app-cpu', app.cpu ? `${app.cpu}s` : ''),
                   ),
                 ),
                 apps.length > 5
-                  ? h(
-                      'button',
-                      { type: 'button', className: 'gb-more-btn', onClick: () => setShowAllApps((value) => !value) },
+                  ? button({ className: 'gb-more-btn', onClick: () => setShowAllApps((value) => !value) },
                       showAllApps ? t('collapse') : `${t('expand')} +${apps.length - 5}`,
                     )
                   : null,
               ),
         ),
-        h(
-          'div',
-          { className: 'gb-deck-section' },
-          h('div', { className: 'gb-deck-section-head' }, h('span', null, t('workspace'))),
-          h(
-            'button',
-            {
-              type: 'button',
-              className: 'gb-path',
-              onClick: async () => {
-                if (await copyText(computer?.workspace || '')) onRefresh?.(t('copiedPath'))
-              },
-              title: computer?.workspace || '',
+        div('gb-deck-section',
+          div('gb-deck-section-head', h('span', null, t('workspace'))),
+          button({
+            className: 'gb-path',
+            onClick: async () => {
+              if (await copyText(computer?.workspace || '')) onRefresh?.(t('copiedPath'))
             },
-            h(Icon, { name: 'folder', size: 13 }),
+            title: computer?.workspace || '',
+          },
+            renderIcon('folder', 13),
             h('span', null, computer?.workspace || '—'),
           ),
-          h(
-            'div',
-            { className: 'gb-meta-line' },
+          div('gb-meta-line',
             h('span', null, `${t('host')} ${computer?.host || '—'}`),
             h('span', null, `${t('modelLabel')} ${computer?.model || t('modelAuto')}`),
           ),
@@ -5436,34 +4249,22 @@ window.__ModuleLoader__.load({
       const stats = snap?.stats
       const quality = snap?.quality
       const safety = snap?.safety
-      return h(
-        'div',
-        { className: 'gb-deck-scroll' },
-        h(
-          'div',
-          { className: 'gb-deck-section' },
-          h('div', { className: 'gb-deck-section-head' }, h('span', null, t('stats'))),
-          h(
-            'div',
-            { className: 'gb-stat-grid' },
+      return div('gb-deck-scroll',
+        div('gb-deck-section',
+          div('gb-deck-section-head', h('span', null, t('stats'))),
+          div('gb-stat-grid',
             h('div', null, h('b', null, stats?.turns || 0), h('span', null, t('turns'))),
             h('div', null, h('b', null, stats?.toolCalls || 0), h('span', null, t('tools'))),
             h('div', null, h('b', null, formatTokens((stats?.inputTokens || 0) + (stats?.outputTokens || 0) + (stats?.reasoningTokens || 0))), h('span', null, t('tokens'))),
             h('div', null, h('b', null, formatDuration(stats?.elapsedMs || 0)), h('span', null, t('elapsed'))),
           ),
         ),
-        h(
-          'div',
-          { className: 'gb-deck-section' },
-          h(
-            'div',
-            { className: 'gb-deck-section-head' },
+        div('gb-deck-section',
+          div('gb-deck-section-head',
             h('span', null, t('qualityTitle')),
-            h('span', { className: 'gb-mono gb-muted' }, quality?.rate == null ? '—' : `${quality.rate}%`),
+            span('gb-mono gb-muted', quality?.rate == null ? '—' : `${quality.rate}%`),
           ),
-          h(
-            'div',
-            { className: 'gb-stat-grid' },
+          div('gb-stat-grid',
             h('div', null, h('b', null, quality?.total || 0), h('span', null, t('runs'))),
             h('div', null, h('b', null, quality?.verified || 0), h('span', null, t('verified'))),
             h('div', null, h('b', null, quality?.needsReview || 0), h('span', null, t('needsReview'))),
@@ -5471,15 +4272,13 @@ window.__ModuleLoader__.load({
             h('div', null, h('b', null, quality?.verifiedRate == null ? '—' : `${quality.verifiedRate}%`), h('span', null, t('verifiedRate'))),
           ),
           quality?.recent?.length
-            ? h(
-                'div',
-                { className: 'gb-quality-list' },
+            ? div('gb-quality-list',
                 quality.recent.slice(0, 5).map((run) =>
                   h(
                     'div',
                     { className: 'gb-quality-row', key: run.id },
-                    h('span', { className: `gb-quality-dot is-${run.status}` }),
-                    h('span', { className: 'gb-quality-text' }, truncateText(run.prompt, 70)),
+                    span(`gb-quality-dot is-${run.status}`),
+                    span('gb-quality-text', truncateText(run.prompt, 70)),
                     h(
                       'span',
                       { className: `gb-quality-verdict is-${run.verification?.status || 'none'}`, title: run.verification?.note || '' },
@@ -5489,34 +4288,26 @@ window.__ModuleLoader__.load({
                           ? t('verdictFailed')
                           : t('verdictReview'),
                     ),
-                    h('span', { className: 'gb-quality-meta' }, `${run.steps || 0} ${t('steps')} · ${formatClock(run.endedAt || run.startedAt)}`),
+                    span('gb-quality-meta', `${run.steps || 0} ${t('steps')} · ${formatClock(run.endedAt || run.startedAt)}`),
                   ),
                 ),
               )
-            : h(
-                'div',
-                { className: 'gb-deck-empty' },
+            : div('gb-deck-empty',
                 h('span', null, t('noRuns')),
                 h('small', { className: 'gb-deck-empty-hint' }, t('noRunsHint')),
               ),
         ),
-        h(
-          'div',
-          { className: 'gb-deck-section' },
-          h(
-            'div',
-            { className: 'gb-deck-section-head' },
+        div('gb-deck-section',
+          div('gb-deck-section-head',
             h('span', null, t('safetyTitle')),
-            h('span', { className: 'gb-mono gb-muted' }, safety?.snapshotCount || 0),
+            span('gb-mono gb-muted', safety?.snapshotCount || 0),
           ),
           safety?.snapshots?.length
             ? safety.snapshots.slice(0, 3).map((snapshot) =>
                 h(
                   'div',
                   { className: 'gb-safety-row', key: snapshot.id },
-                  h(
-                    'div',
-                    { className: 'gb-safety-main' },
+                  div('gb-safety-main',
                     h('b', null, truncateText(snapshot.reason || snapshot.kind, 80)),
                     h(
                       'small',
@@ -5528,64 +4319,48 @@ window.__ModuleLoader__.load({
                   ),
                   snapshot.restoredAt
                     ? null
-                    : h(
-                        'button',
-                        { type: 'button', className: 'gb-ghost-btn', onClick: () => onUndo?.(snapshot.id) },
-                        h(Icon, { name: 'refresh', size: 11 }),
+                    : button({ className: 'gb-ghost-btn', onClick: () => onUndo?.(snapshot.id) },
+                        renderIcon('refresh', 11),
                         t('undoSnapshot'),
                       ),
                 ),
               )
-            : h('div', { className: 'gb-deck-empty' }, t('safetyEmpty')),
+            : div('gb-deck-empty', t('safetyEmpty')),
         ),
         running
-          ? h(
-              'div',
-              { className: 'gb-current-tool' },
+          ? div('gb-current-tool',
               h(Spinner, { size: 14 }),
               h('div', null, h('span', null, t('currentTool')), h('b', null, toolIntent(running, t))),
             )
           : null,
-        h(
-          'div',
-          { className: 'gb-deck-section' },
-          h('div', { className: 'gb-deck-section-head' }, h('span', null, t('runLog')), h('span', { className: 'gb-mono gb-muted' }, items.length)),
+        div('gb-deck-section',
+          div('gb-deck-section-head', h('span', null, t('runLog')), span('gb-mono gb-muted', items.length)),
           items.length === 0
-            ? h(
-                'div',
-                { className: 'gb-deck-empty' },
+            ? div('gb-deck-empty',
                 h('span', null, t('noActivity')),
                 h('small', { className: 'gb-deck-empty-hint' }, t('noActivityHint')),
               )
-            : h(
-                'div',
-                { className: 'gb-log-list' },
+            : div('gb-log-list',
                 [...items].reverse().map((item) =>
                   h(
                     'div',
                     { className: 'gb-log-row', key: item.callId || item.seq },
-                    h(
-                      'span',
-                      { className: `gb-log-status is-${item.status}` },
+                    span(`gb-log-status is-${item.status}`,
                       item.status === 'running' ? h(Spinner, { size: 10 }) : null,
                     ),
-                    h(
-                      'span',
-                      { className: 'gb-log-text' },
+                    span('gb-log-text',
                       h('b', null, toolIntent(item, t)),
                     ),
-                    h('span', { className: 'gb-log-time' }, formatClock(item.time)),
+                    span('gb-log-time', formatClock(item.time)),
                   ),
                 ),
               ),
         ),
         snap?.thread?.error
-          ? h(
-              'div',
-              { className: 'gb-deck-error' },
-              h(Icon, { name: 'alert', size: 14 }),
+          ? div('gb-deck-error',
+              renderIcon('alert', 14),
               h('span', null, snap.thread.error),
-              onRetry ? h('button', { type: 'button', className: 'gb-ghost-btn', onClick: onRetry }, t('retry')) : null,
+              onRetry ? button({ className: 'gb-ghost-btn', onClick: onRetry }, t('retry')) : null,
             )
           : null,
       )
@@ -5680,29 +4455,19 @@ window.__ModuleLoader__.load({
 
       const commits = history?.commits || []
       if (loadError) {
-        return h(
-          'div',
-          { className: 'gb-deck-scroll' },
-          h(
-            'div',
-            { className: 'gb-deck-error' },
-            h(Icon, { name: 'alert', size: 13 }),
+        return div('gb-deck-scroll',
+          div('gb-deck-error',
+            renderIcon('alert', 13),
             h('span', null, `${t('memoryLoadFailed')}: ${loadError}`),
-            h(
-              'button',
-              { type: 'button', className: 'gb-small-btn', onClick: () => setReloadKey((value) => value + 1) },
+            button({ className: 'gb-small-btn', onClick: () => setReloadKey((value) => value + 1) },
               t('memoryRetry'),
             ),
           ),
         )
       }
-      return h(
-        'div',
-        { className: 'gb-deck-scroll' },
-        h(
-          'div',
-          { className: 'gb-deck-section' },
-          h('div', { className: 'gb-deck-section-head' }, h('span', null, t('memoryTitle'))),
+      return div('gb-deck-scroll',
+        div('gb-deck-section',
+          div('gb-deck-section-head', h('span', null, t('memoryTitle'))),
           h('p', { className: 'gb-deck-copy' }, t('memoryHint')),
           h(
             'textarea',
@@ -5717,39 +4482,27 @@ window.__ModuleLoader__.load({
               disabled: !loaded,
             },
           ),
-          h(
-            'div',
-            { className: 'gb-memory-actions' },
-            h('span', { className: 'gb-mono gb-muted' }, path || t('memoryEmpty')),
-            h(
-              'button',
-              { type: 'button', className: 'gb-small-btn', onClick: save, disabled: saving || !dirty },
-              saving ? h(Spinner, { size: 12 }) : h(Icon, { name: 'check', size: 13 }),
+          div('gb-memory-actions',
+            span('gb-mono gb-muted', path || t('memoryEmpty')),
+            button({ className: 'gb-small-btn', onClick: save, disabled: saving || !dirty },
+              saving ? h(Spinner, { size: 12 }) : renderIcon('check', 13),
               t('saveMemory'),
             ),
           ),
         ),
-        h(
-          'div',
-          { className: 'gb-deck-section' },
-          h(
-            'div',
-            { className: 'gb-deck-section-head' },
+        div('gb-deck-section',
+          div('gb-deck-section-head',
             h('span', null, t('memoryHistory')),
-            history?.available ? h('span', { className: 'gb-mono gb-muted' }, `${commits.length}`) : null,
+            history?.available ? span('gb-mono gb-muted', `${commits.length}`) : null,
           ),
           h('p', { className: 'gb-deck-copy' }, history?.available ? t('memoryHistoryHint') : t('memoryNoGit')),
-          history?.dirty ? h('div', { className: 'gb-memory-dirty' }, t('memoryDirty')) : null,
+          history?.dirty ? div('gb-memory-dirty', t('memoryDirty')) : null,
           commits.length === 0
-            ? h(
-                'div',
-                { className: 'gb-team-empty' },
-                h(Icon, { name: 'clock', size: 20 }),
+            ? div('gb-team-empty',
+                renderIcon('clock', 20),
                 h('span', null, t('memoryHistoryEmpty')),
               )
-            : h(
-                'div',
-                { className: 'gb-memory-history' },
+            : div('gb-memory-history',
                 commits.map((commit) =>
                   h(
                     'button',
@@ -5759,29 +4512,23 @@ window.__ModuleLoader__.load({
                       className: `gb-memory-commit${selected === commit.sha ? ' is-active' : ''}`,
                       onClick: () => openDiff(commit),
                     },
-                    h('span', { className: 'gb-memory-commit-sha' }, commit.sha),
-                    h('span', { className: 'gb-memory-commit-subject' }, commit.subject),
-                    h('span', { className: 'gb-memory-commit-time' }, formatRelative(commit.at, t)),
+                    span('gb-memory-commit-sha', commit.sha),
+                    span('gb-memory-commit-subject', commit.subject),
+                    span('gb-memory-commit-time', formatRelative(commit.at, t)),
                   ),
                 ),
               ),
           selected
-            ? h(
-                'div',
-                { className: 'gb-memory-diff-wrap' },
-                h(
-                  'div',
-                  { className: 'gb-memory-diff-head' },
+            ? div('gb-memory-diff-wrap',
+                div('gb-memory-diff-head',
                   h('span', null, `${t('memoryDiff')} · ${selected}`),
-                  h(
-                    'button',
-                    { type: 'button', className: 'gb-small-btn', disabled: restoring, onClick: () => restore(selected) },
-                    restoring ? h(Spinner, { size: 11 }) : h(Icon, { name: 'arrowDown', size: 12 }),
+                  button({ className: 'gb-small-btn', disabled: restoring, onClick: () => restore(selected) },
+                    restoring ? h(Spinner, { size: 11 }) : renderIcon('arrowDown', 12),
                     t('memoryRestore'),
                   ),
                 ),
                 diffBusy
-                  ? h('div', { className: 'gb-mono gb-muted' }, '…')
+                  ? div('gb-mono gb-muted', '…')
                   : h('pre', { className: 'gb-memory-diff' }, diff || t('memoryHistoryEmpty')),
               )
             : null,
@@ -5839,78 +4586,52 @@ window.__ModuleLoader__.load({
             : status === 'aborted'
               ? t('assignmentAborted')
               : t('assignmentFailed')
-      return h(
-        'div',
-        { className: 'gb-deck-scroll' },
-        h(
-          'div',
-          { className: 'gb-deck-section' },
-          h(
-            'div',
-            { className: 'gb-deck-section-head' },
+      return div('gb-deck-scroll',
+        div('gb-deck-section',
+          div('gb-deck-section-head',
             h('span', null, t('teamRosterTitle')),
-            h('span', { className: 'gb-mono gb-muted' }, String(members.length)),
+            span('gb-mono gb-muted', String(members.length)),
           ),
           h('p', { className: 'gb-deck-copy' }, t('teamRosterHint')),
           members.length === 0
-            ? h(
-                'div',
-                { className: 'gb-team-empty' },
-                h(Icon, { name: 'agents', size: 22 }),
+            ? div('gb-team-empty',
+                renderIcon('agents', 22),
                 h('span', null, t('teamNoRoster')),
               )
-            : h(
-                'div',
-                { className: 'gb-roster-list' },
+            : div('gb-roster-list',
                 members.map((member) =>
                   h(
                     'div',
                     { className: 'gb-roster-row', key: member.id },
-                    h('span', { className: 'gb-roster-emoji' }, member.emoji || '◉'),
-                    h(
-                      'span',
-                      { className: 'gb-roster-text' },
-                      h(
-                        'span',
-                        { className: 'gb-roster-name' },
+                    span('gb-roster-emoji', member.emoji || '◉'),
+                    span('gb-roster-text',
+                      span('gb-roster-name',
                         member.name,
-                        h(
-                          'span',
-                          { className: `gb-role-chip${member.role === 'lead' ? ' is-lead' : ''}` },
+                        span(`gb-role-chip${member.role === 'lead' ? ' is-lead' : ''}`,
                           member.role === 'lead' ? t('teamLead') : t('teamMember'),
                         ),
                       ),
-                      h(
-                        'span',
-                        { className: 'gb-roster-meta' },
+                      span('gb-roster-meta',
                         `${member.tagline || ''}${member.modelLabel ? ` · ${member.modelLabel}` : ''}`,
                       ),
                     ),
-                    h('span', { className: `gb-team-dot${member.running ? ' is-running' : ''}` }),
+                    span(`gb-team-dot${member.running ? ' is-running' : ''}`),
                   ),
                 ),
               ),
           members.length <= 1 && onCreateTeam
-            ? h(
-                'button',
-                { type: 'button', className: 'gb-small-btn gb-team-add', onClick: onCreateTeam },
-                h(Icon, { name: 'agents', size: 12 }),
+            ? button({ className: 'gb-small-btn gb-team-add', onClick: onCreateTeam },
+                renderIcon('agents', 12),
                 t('welcomeTeamCta'),
               )
             : null,
         ),
-        h(
-          'div',
-          { className: 'gb-deck-section' },
-          h(
-            'div',
-            { className: 'gb-deck-section-head' },
+        div('gb-deck-section',
+          div('gb-deck-section-head',
             h('span', null, t('teamAssignmentsTitle')),
-            h('span', { className: 'gb-mono gb-muted' }, `${delegations.length}/${total}`),
+            span('gb-mono gb-muted', `${delegations.length}/${total}`),
           ),
-          h(
-            'div',
-            { className: 'gb-team-filters' },
+          div('gb-team-filters',
             [
               ['all', t('teamFilterAll')],
               ['running', t('teamFilterRunning')],
@@ -5930,32 +4651,24 @@ window.__ModuleLoader__.load({
             ),
           ),
           delegations.length === 0
-            ? h(
-                'div',
-                { className: 'gb-team-empty' },
-                h(Icon, { name: 'clock', size: 20 }),
+            ? div('gb-team-empty',
+                renderIcon('clock', 20),
                 h('span', null, t('teamNoAssignments')),
               )
-            : h(
-                'div',
-                { className: 'gb-delegation-list' },
+            : div('gb-delegation-list',
                 delegations.map((assignment) =>
                   h(
                     'div',
                     { className: `gb-delegation-row is-${assignment.status}`, key: assignment.id },
-                    h(
-                      'div',
-                      { className: 'gb-delegation-head' },
-                      h('span', { className: 'gb-delegation-route' }, `${assignment.fromName} → ${assignment.toName}`),
-                      h('span', { className: `gb-delegation-status is-${assignment.status}` }, statusLabel(assignment.status)),
+                    div('gb-delegation-head',
+                      span('gb-delegation-route', `${assignment.fromName} → ${assignment.toName}`),
+                      span(`gb-delegation-status is-${assignment.status}`, statusLabel(assignment.status)),
                     ),
                     assignment.summary
-                      ? h('span', { className: 'gb-delegation-summary' }, truncateText(assignment.summary, 120))
+                      ? span('gb-delegation-summary', truncateText(assignment.summary, 120))
                       : null,
                     assignment.steps || assignment.durationMs
-                      ? h(
-                          'span',
-                          { className: 'gb-delegation-stats' },
+                      ? span('gb-delegation-stats',
                           t('assignmentStats', {
                             steps: assignment.steps || 0,
                             duration: formatDuration(assignment.durationMs || 0),
@@ -5964,25 +4677,18 @@ window.__ModuleLoader__.load({
                         )
                       : null,
                     assignment.status === 'failed' || assignment.status === 'aborted'
-                      ? h(
-                          'div',
-                          { className: 'gb-delegation-actions' },
+                      ? div('gb-delegation-actions',
                           assignment.retryCount
-                            ? h(
-                                'span',
-                                { className: 'gb-delegation-retry-count' },
+                            ? span('gb-delegation-retry-count',
                                 t('assignmentRetryCount', { n: assignment.retryCount }),
                               )
                             : null,
                           assignment.canRetry !== false && (Number(assignment.retryCount) || 0) < 3
-                            ? h(
-                                'button',
-                                {
-                                  type: 'button',
-                                  className: 'gb-delegation-retry',
-                                  onClick: () => retryAssignment(assignment.id),
-                                },
-                                h(Icon, { name: 'refresh', size: 10 }),
+                            ? button({
+                                className: 'gb-delegation-retry',
+                                onClick: () => retryAssignment(assignment.id),
+                              },
+                                renderIcon('refresh', 10),
                                 t('retry'),
                               )
                             : null,
@@ -5992,36 +4698,28 @@ window.__ModuleLoader__.load({
                 ),
               ),
           delegations.length < total
-            ? h(
-                'button',
-                { type: 'button', className: 'gb-small-btn', disabled: loading, onClick: () => load(filter, delegations.length, true) },
-                loading ? h(Spinner, { size: 11 }) : h(Icon, { name: 'arrowDown', size: 12 }),
+            ? button({ className: 'gb-small-btn', disabled: loading, onClick: () => load(filter, delegations.length, true) },
+                loading ? h(Spinner, { size: 11 }) : renderIcon('arrowDown', 12),
                 t('teamLoadMore'),
               )
             : null,
         ),
-        h(
-          'div',
-          { className: 'gb-deck-section' },
-          h('div', { className: 'gb-deck-section-head' }, h('span', null, t('teamTitle'))),
+        div('gb-deck-section',
+          div('gb-deck-section-head', h('span', null, t('teamTitle'))),
           h('p', { className: 'gb-deck-copy' }, t('teamHint')),
           agents.length === 0
-            ? h(
-                'div',
-                { className: 'gb-team-empty' },
-                h(Icon, { name: 'agents', size: 22 }),
+            ? div('gb-team-empty',
+                renderIcon('agents', 22),
                 h('span', null, t('teamEmpty')),
               )
-            : h(
-                'div',
-                { className: 'gb-team-list' },
+            : div('gb-team-list',
                 agents.map((agent) =>
                   h(
                     'div',
                     { className: 'gb-team-row', key: agent.id },
-                    h('span', { className: `gb-team-dot${agent.status === 'running' ? ' is-running' : ''}` }),
-                    h('span', { className: 'gb-team-id gb-mono' }, String(agent.id).replace(/^session-/, '').slice(0, 18)),
-                    h('span', { className: 'gb-team-status' }, agent.status),
+                    span(`gb-team-dot${agent.status === 'running' ? ' is-running' : ''}`),
+                    span('gb-team-id gb-mono', String(agent.id).replace(/^session-/, '').slice(0, 18)),
+                    span('gb-team-status', agent.status),
                   ),
                 ),
               ),
@@ -6186,17 +4884,11 @@ window.__ModuleLoader__.load({
             schedule: buildSchedule(),
             enabled: true,
           }
-          const result = editing?.id
-            ? await apiPost('/routine/update', payload)
-            : await apiPost('/routine/create', payload)
+          const result = await apiPost(editing?.id ? '/routine/update' : '/routine/create', payload)
           setEditing(null)
           await onRefresh?.()
           onToast?.(t('routineSaved'))
-          if (runAfter && result?.routine?.id) {
-            const run = await apiPost('/routine/run', { id: result.routine.id })
-            onToast?.(t('routineRunning'))
-            if (run?.threadId) await onOpenThread?.(run.threadId)
-          }
+          if (runAfter && result?.routine?.id) await startRoutine(result.routine.id)
         } catch (caught) {
           setError(caught?.message || String(caught))
         } finally {
@@ -6204,61 +4896,46 @@ window.__ModuleLoader__.load({
         }
       }
 
-      const toggle = async (routine) => {
-        if (busy) return
+      const startRoutine = async (id) => {
+        const run = await apiPost('/routine/run', { id })
+        onToast?.(t('routineRunning'))
+        if (run?.threadId) await onOpenThread?.(run.threadId)
+      }
+      const perform = async (action) => {
         setBusy(true)
         try {
+          await action()
+        } catch (caught) {
+          onToast?.(`${t('routineError')}: ${caught.message}`)
+        } finally {
+          setBusy(false)
+        }
+      }
+      const toggle = (routine) => {
+        if (busy) return
+        return perform(async () => {
           await apiPost('/routine/update', { id: routine.id, enabled: !routine.enabled })
           await onRefresh?.()
-        } catch (caught) {
-          onToast?.(`${t('routineError')}: ${caught.message}`)
-        } finally {
-          setBusy(false)
-        }
+        })
       }
-
-      const runNow = async (routine) => {
-        if (busy) return
-        setBusy(true)
-        try {
-          const result = await apiPost('/routine/run', { id: routine.id })
-          onToast?.(t('routineRunning'))
-          if (result?.threadId) await onOpenThread?.(result.threadId)
-        } catch (caught) {
-          onToast?.(`${t('routineError')}: ${caught.message}`)
-        } finally {
-          setBusy(false)
-        }
+      const runNow = (routine) => {
+        if (!busy) return perform(() => startRoutine(routine.id))
       }
-
-      const remove = async (routine) => {
+      const remove = (routine) => {
         if (!window.confirm(t('routineDeleteConfirm'))) return
-        setBusy(true)
-        try {
+        return perform(async () => {
           await apiPost('/routine/delete', { id: routine.id, keepThread: true })
           await onRefresh?.()
           onToast?.(t('routineDeleted'))
-        } catch (caught) {
-          onToast?.(`${t('routineError')}: ${caught.message}`)
-        } finally {
-          setBusy(false)
-        }
+        })
       }
 
-      return h(
-        'div',
-        { className: 'gb-deck-scroll' },
-        h(
-          'div',
-          { className: 'gb-deck-section' },
-          h(
-            'div',
-            { className: 'gb-deck-section-head' },
+      return div('gb-deck-scroll',
+        div('gb-deck-section',
+          div('gb-deck-section-head',
             h('span', null, t('routineTitle')),
-            h(
-              'button',
-              { type: 'button', className: 'gb-small-btn', onClick: startNew, disabled: busy },
-              h(Icon, { name: 'plus', size: 12 }),
+            button({ className: 'gb-small-btn', onClick: startNew, disabled: busy },
+              renderIcon('plus', 12),
               t('routineNew'),
             ),
           ),
@@ -6267,53 +4944,20 @@ window.__ModuleLoader__.load({
             ? h(
                 'div',
                 { className: 'gb-routine-form', onChange: () => setRoutineDirty(true) },
-                h(
-                  'label',
-                  { className: 'gb-field' },
-                  h('span', null, t('routineName')),
-                  h('input', { value: title, maxLength: 80, onChange: (event) => setTitle(event.target.value) }),
-                ),
-                h(
-                  'label',
-                  { className: 'gb-field' },
-                  h('span', null, t('routinePrompt')),
-                  h('textarea', {
-                    value: prompt,
-                    rows: 3,
-                    maxLength: 16000,
-                    onChange: (event) => setPrompt(event.target.value),
-                    placeholder: t('routinePromptPlaceholder'),
-                  }),
-                ),
-                h(
-                  'label',
-                  { className: 'gb-field' },
-                  h('span', null, t('routineSchedule')),
-                  h(
-                    'select',
-                    { value: kind, onChange: (event) => setKind(event.target.value) },
-                    h('option', { value: 'daily' }, t('routineDaily')),
-                    h('option', { value: 'weekly' }, t('routineWeekly')),
-                    h('option', { value: 'every' }, t('routineEvery')),
-                    h('option', { value: 'cron', disabled: true }, `${t('routineCron')} · ${t('routineCronUnsupported')}`),
-                  ),
-                ),
-                kind === 'daily' || kind === 'weekly'
-                  ? h(
-                      'label',
-                      { className: 'gb-field' },
-                      h('span', null, t('routineTime')),
-                      h('input', { type: 'time', value: time, onChange: (event) => setTime(event.target.value) }),
-                    )
-                  : null,
+                field(t('routineName'), input(title, setTitle, { maxLength: 80 })),
+                field(t('routinePrompt'), h('textarea', {
+                  value: prompt, rows: 3, maxLength: 16000,
+                  onChange: (event) => setPrompt(event.target.value), placeholder: t('routinePromptPlaceholder'),
+                })),
+                field(t('routineSchedule'), select(kind, setKind, [
+                  ['daily', t('routineDaily')], ['weekly', t('routineWeekly')], ['every', t('routineEvery')],
+                  ['cron', `${t('routineCron')} · ${t('routineCronUnsupported')}`, true],
+                ])),
+                kind === 'daily' || kind === 'weekly' ? field(t('routineTime'), input(time, setTime, { type: 'time' })) : null,
                 kind === 'weekly'
-                  ? h(
-                      'div',
-                      { className: 'gb-field' },
+                  ? div('gb-field',
                       h('span', null, t('routineWeekdays')),
-                      h(
-                        'div',
-                        { className: 'gb-weekdays' },
+                      div('gb-weekdays',
                         [1, 2, 3, 4, 5, 6, 7].map((day) =>
                           h(
                             'button',
@@ -6334,57 +4978,20 @@ window.__ModuleLoader__.load({
                       ),
                     )
                   : null,
-                kind === 'every'
-                  ? h(
-                      'div',
-                      { className: 'gb-field-row' },
-                      h(
-                        'label',
-                        { className: 'gb-field' },
-                        h('span', null, t('routineInterval')),
-                        h('input', {
-                          type: 'number',
-                          min: 1,
-                          value: interval,
-                          onChange: (event) => setIntervalValue(event.target.value),
-                        }),
-                      ),
-                      h(
-                        'label',
-                        { className: 'gb-field' },
-                        h('span', null, '\u00a0'),
-                        h(
-                          'select',
-                          { value: unit, onChange: (event) => setUnit(event.target.value) },
-                          h('option', { value: 'minutes' }, t('routineMinutes')),
-                          h('option', { value: 'hours' }, t('routineHours')),
-                        ),
-                      ),
-                    )
-                  : null,
-                kind === 'cron'
-                  ? h(
-                      'label',
-                      { className: 'gb-field' },
-                      h('span', null, t('routineExpression')),
-                      h('input', { value: expression, onChange: (event) => setExpression(event.target.value) }),
-                    )
-                  : null,
-                error ? h('div', { className: 'gb-modal-error' }, h(Icon, { name: 'alert', size: 13 }), h('span', null, error)) : null,
-                h(
-                  'div',
-                  { className: 'gb-routine-form-actions' },
-                  h('button', { type: 'button', className: 'gb-ghost-btn', onClick: requestCloseEditor, disabled: busy }, t('cancel')),
-                  h(
-                    'button',
-                    { type: 'button', className: 'gb-ghost-btn', onClick: () => save(true), disabled: busy },
-                    h(Icon, { name: 'play', size: 12 }),
+                kind === 'every' ? div('gb-field-row',
+                  field(t('routineInterval'), input(interval, setIntervalValue, { type: 'number', min: 1 })),
+                  field('\u00a0', select(unit, setUnit, [['minutes', t('routineMinutes')], ['hours', t('routineHours')]])),
+                ) : null,
+                kind === 'cron' ? field(t('routineExpression'), input(expression, setExpression)) : null,
+                error ? div('gb-modal-error', renderIcon('alert', 13), h('span', null, error)) : null,
+                div('gb-routine-form-actions',
+                  button({ className: 'gb-ghost-btn', onClick: requestCloseEditor, disabled: busy }, t('cancel')),
+                  button({ className: 'gb-ghost-btn', onClick: () => save(true), disabled: busy },
+                    renderIcon('play', 12),
                     t('routineSaveRun'),
                   ),
-                  h(
-                    'button',
-                    { type: 'button', className: 'gb-primary-btn', onClick: () => save(false), disabled: busy },
-                    busy ? h(Spinner, { size: 12 }) : h(Icon, { name: 'check', size: 12 }),
+                  button({ className: 'gb-primary-btn', onClick: () => save(false), disabled: busy },
+                    busy ? h(Spinner, { size: 12 }) : renderIcon('check', 12),
                     t('routineSave'),
                   ),
                 ),
@@ -6399,9 +5006,7 @@ window.__ModuleLoader__.load({
                   hint: t('routineEmptyHint'),
                   className: 'gb-routine-empty',
                 },
-                h(
-                  'div',
-                  { className: 'gb-routine-presets' },
+                div('gb-routine-presets',
                   routinePresets.map((preset) =>
                     h(
                       'button',
@@ -6412,34 +5017,26 @@ window.__ModuleLoader__.load({
                         onClick: () => applyRoutinePreset(preset),
                         disabled: busy,
                       },
-                      h(Icon, { name: preset.icon, size: 14 }),
+                      renderIcon(preset.icon, 14),
                       h('span', null, preset.title),
-                      h(Icon, { name: 'chevronRight', size: 12 }),
+                      renderIcon('chevronRight', 12),
                     ),
                   ),
                 ),
               )
-            : h(
-                'div',
-                { className: 'gb-routine-list' },
+            : div('gb-routine-list',
                 routines.map((routine) =>
                   h(
                     'div',
                     { key: routine.id, className: `gb-routine-card${routine.enabled ? '' : ' is-paused'}` },
-                    h(
-                      'div',
-                      { className: 'gb-routine-main' },
-                      h(
-                        'div',
-                        { className: 'gb-routine-head' },
-                        h('span', { className: `gb-routine-dot${routine.enabled ? ' is-on' : ''}` }),
+                    div('gb-routine-main',
+                      div('gb-routine-head',
+                        span(`gb-routine-dot${routine.enabled ? ' is-on' : ''}`),
                         h('b', null, routine.title),
-                        h('span', { className: 'gb-routine-schedule' }, scheduleText(routine, t)),
+                        span('gb-routine-schedule', scheduleText(routine, t)),
                       ),
-                      h('div', { className: 'gb-routine-meta' }, routine.prompt),
-                      h(
-                        'div',
-                        { className: 'gb-routine-foot' },
+                      div('gb-routine-meta', routine.prompt),
+                      div('gb-routine-foot',
                         h('span', null, routine.enabled ? t('routineEnabled') : t('routinePaused')),
                         h('span', null, '·'),
                         h(
@@ -6449,30 +5046,20 @@ window.__ModuleLoader__.load({
                         ),
                       ),
                     ),
-                    h(
-                      'div',
-                      { className: 'gb-routine-actions' },
-                      h(
-                        'button',
-                        { type: 'button', className: 'gb-ghost-btn', onClick: () => runNow(routine), disabled: busy },
-                        h(Icon, { name: 'spark', size: 12 }),
+                    div('gb-routine-actions',
+                      button({ className: 'gb-ghost-btn', onClick: () => runNow(routine), disabled: busy },
+                        renderIcon('spark', 12),
                         t('routineRun'),
                       ),
-                      h(
-                        'button',
-                        { type: 'button', className: 'gb-ghost-btn', onClick: () => beginEdit(routine), disabled: busy },
-                        h(Icon, { name: 'pencil', size: 12 }),
+                      button({ className: 'gb-ghost-btn', onClick: () => beginEdit(routine), disabled: busy },
+                        renderIcon('pencil', 12),
                         t('routineEdit'),
                       ),
-                      h(
-                        'button',
-                        { type: 'button', className: 'gb-ghost-btn', onClick: () => toggle(routine), disabled: busy },
+                      button({ className: 'gb-ghost-btn', onClick: () => toggle(routine), disabled: busy },
                         routine.enabled ? t('routinePaused') : t('routineEnabled'),
                       ),
-                      h(
-                        'button',
-                        { type: 'button', className: 'gb-danger-btn gb-routine-delete', onClick: () => remove(routine), disabled: busy },
-                        h(Icon, { name: 'trash', size: 12 }),
+                      button({ className: 'gb-danger-btn gb-routine-delete', onClick: () => remove(routine), disabled: busy },
+                        renderIcon('trash', 12),
                       ),
                     ),
                   ),
@@ -6484,39 +5071,27 @@ window.__ModuleLoader__.load({
 
     function SkillsTab({ skills, t, onRun, onDelete, onCapture, busy, captureBusy }) {
       const list = Array.isArray(skills) ? skills : []
-      return h(
-        'div',
-        { className: 'gb-deck-scroll' },
-        h(
-          'div',
-          { className: 'gb-deck-section' },
-          h(
-            'div',
-            { className: 'gb-deck-section-head' },
+      return div('gb-deck-scroll',
+        div('gb-deck-section',
+          div('gb-deck-section-head',
             h('span', null, t('skillTitle')),
-            h('span', { className: 'gb-mono gb-muted' }, list.length),
+            span('gb-mono gb-muted', list.length),
           ),
           h('p', { className: 'gb-deck-copy' }, t('skillHint')),
-          h(
-            'button',
-            { type: 'button', className: 'gb-small-btn', onClick: onCapture, disabled: captureBusy },
-            captureBusy ? h(Spinner, { size: 12 }) : h(Icon, { name: 'spark', size: 13 }),
+          button({ className: 'gb-small-btn', onClick: onCapture, disabled: captureBusy },
+            captureBusy ? h(Spinner, { size: 12 }) : renderIcon('spark', 13),
             t('skillSaveCurrent'),
           ),
           list.length === 0
             ? h(EmptyState, { icon: 'spark', title: t('skillEmpty') })
-            : h(
-                'div',
-                { className: 'gb-skill-list' },
+            : div('gb-skill-list',
                 list.map((skill) =>
                   h(
                     'div',
                     { className: 'gb-skill-row', key: skill.id },
-                    h('div', { className: 'gb-skill-main' }, h('b', null, skill.title), h('small', null, truncateText(skill.prompt, 110))),
-                    h(
-                      'div',
-                      { className: 'gb-skill-meta' },
-                      skill.auto ? h('span', { className: 'gb-skill-badge' }, t('skillAuto')) : null,
+                    div('gb-skill-main', h('b', null, skill.title), h('small', null, truncateText(skill.prompt, 110))),
+                    div('gb-skill-meta',
+                      skill.auto ? span('gb-skill-badge', t('skillAuto')) : null,
                       h('span', null, `${t('skillUses')} ${skill.uses || 0}`),
                       h(
                         'span',
@@ -6532,19 +5107,13 @@ window.__ModuleLoader__.load({
                         : null,
                       skill.params?.length ? h('span', null, `${skill.params.length} ${t('params')}`) : null,
                     ),
-                    h(
-                      'div',
-                      { className: 'gb-skill-actions' },
-                      h(
-                        'button',
-                        { type: 'button', className: 'gb-small-btn', onClick: () => onRun(skill), disabled: busy === skill.id },
-                        busy === skill.id ? h(Spinner, { size: 11 }) : h(Icon, { name: 'spark', size: 11 }),
+                    div('gb-skill-actions',
+                      button({ className: 'gb-small-btn', onClick: () => onRun(skill), disabled: busy === skill.id },
+                        busy === skill.id ? h(Spinner, { size: 11 }) : renderIcon('spark', 11),
                         t('skillRun'),
                       ),
-                      h(
-                        'button',
-                        { type: 'button', className: 'gb-ghost-btn', onClick: () => onDelete(skill) },
-                        h(Icon, { name: 'trash', size: 11 }),
+                      button({ className: 'gb-ghost-btn', onClick: () => onDelete(skill) },
+                        renderIcon('trash', 11),
                         t('skillDelete'),
                       ),
                     ),
@@ -6593,23 +5162,17 @@ window.__ModuleLoader__.load({
 
       if (!config || !budget) {
         if (loadError) {
-          return h(
-            'div',
-            { className: 'gb-deck-scroll' },
-            h(
-              'div',
-              { className: 'gb-deck-error' },
-              h(Icon, { name: 'alert', size: 13 }),
+          return div('gb-deck-scroll',
+            div('gb-deck-error',
+              renderIcon('alert', 13),
               h('span', null, `${t('settingsLoadFailed')}: ${loadError}`),
-              h(
-                'button',
-                { type: 'button', className: 'gb-small-btn', onClick: () => setReloadKey((value) => value + 1) },
+              button({ className: 'gb-small-btn', onClick: () => setReloadKey((value) => value + 1) },
                 t('settingsRetry'),
               ),
             ),
           )
         }
-        return h('div', { className: 'gb-deck-scroll' }, h('div', { className: 'gb-deck-empty' }, h(Spinner, { size: 16 })))
+        return div('gb-deck-scroll', div('gb-deck-empty', h(Spinner, { size: 16 })))
       }
       const update = (patch) => {
         setDirty(true)
@@ -6680,204 +5243,98 @@ window.__ModuleLoader__.load({
       const exportMinutes = async () => {
         try {
           const data = await apiGet('/meeting/export')
-          const blob = new Blob([data.markdown || ''], { type: 'text/markdown;charset=utf-8' })
-          const url = URL.createObjectURL(blob)
-          const anchor = document.createElement('a')
-          anchor.href = url
-          anchor.download = data.filename || 'meeting-minutes.md'
-          anchor.click()
-          setTimeout(() => URL.revokeObjectURL(url), 2_000)
+          downloadMarkdown(data, 'meeting-minutes.md')
           onToast?.(t('meetingExported'))
         } catch (error) {
           onToast?.(`${t('meetingFailed')}: ${error.message}`)
         }
       }
+      const onOff = [['1', t('notifyOn')], ['0', t('notifyOff')]]
+      const setting = (key, placeholder, type) => input(config[key] || '', (value) => update({ [key]: value }), { placeholder, type })
+      const tokenLimit = (key, fallback) => input(budget[key] || fallback, (value) => updateBudget({ [key]: Number(value) || fallback }),
+        { type: 'number', min: 1000, max: 50000000, step: 1000 })
+      const query = historyQuery.trim().toLowerCase()
       const historyRows = (meeting?.history || []).slice(1).filter((entry) => {
-        const query = historyQuery.trim().toLowerCase()
         if (!query) return true
         return String(entry.date || '').includes(query) || String(entry.summary || '').toLowerCase().includes(query)
       })
-      return h(
-        'div',
-        { className: 'gb-deck-scroll' },
-        h(
-          'div',
-          { className: 'gb-deck-section' },
-          h('div', { className: 'gb-deck-section-head' }, h('span', null, t('notifyTitle')), h('span', { className: 'gb-mono gb-muted' }, config.method)),
+      return div('gb-deck-scroll',
+        div('gb-deck-section',
+          div('gb-deck-section-head', h('span', null, t('notifyTitle')), span('gb-mono gb-muted', config.method)),
           h('p', { className: 'gb-deck-copy' }, t('notifyHint')),
-          h(
-            'label',
-            { className: 'gb-field' },
-            h('span', null, t('notifyEnabled')),
-            h('select', { value: config.enabled ? '1' : '0', onChange: (event) => update({ enabled: event.target.value === '1' }) },
-              h('option', { value: '1' }, t('notifyOn')),
-              h('option', { value: '0' }, t('notifyOff')),
-            ),
-          ),
-          h(
-            'label',
-            { className: 'gb-field' },
-            h('span', null, t('notifyRemoteControl')),
-            h(
-              'select',
-              { value: config.remoteControl ? '1' : '0', onChange: (event) => update({ remoteControl: event.target.value === '1' }) },
-              h('option', { value: '1' }, t('notifyOn')),
-              h('option', { value: '0' }, t('notifyOff')),
-            ),
-            h('small', null, t('notifyRemoteHint')),
-          ),
-          h(
-            'label',
-            { className: 'gb-field' },
-            h('span', null, t('notifySuccessMode')),
-            h(
-              'select',
-              { value: config.successMode || 'all', onChange: (event) => update({ successMode: event.target.value }) },
-              h('option', { value: 'all' }, t('notifySuccessAll')),
-              h('option', { value: 'failures' }, t('notifySuccessFailures')),
-            ),
-          ),
-          h(
-            'div',
-            { className: 'gb-field-row' },
-            h('label', { className: 'gb-field' }, h('span', null, t('notifyQuietStart')), h('input', { value: config.quietStart || '', onChange: (event) => update({ quietStart: event.target.value }), placeholder: '23:00' })),
-            h('label', { className: 'gb-field' }, h('span', null, t('notifyQuietEnd')), h('input', { value: config.quietEnd || '', onChange: (event) => update({ quietEnd: event.target.value }), placeholder: '08:00' })),
-          ),
-          h(
-            'label',
-            { className: 'gb-field' },
-            h('span', null, t('notifyInterval')),
-            h('input', { type: 'number', min: 5, max: 300, value: config.minIntervalSec || 10, onChange: (event) => update({ minIntervalSec: Number(event.target.value) || 10 }) }),
-          ),
-          h(
-            'label',
-            { className: 'gb-field' },
-            h('span', null, t('notifyMethod')),
-            h('select', { value: config.method, onChange: (event) => update({ method: event.target.value }) },
-              h('option', { value: 'smtp' }, t('notifySmtp')),
-              h('option', { value: 'desktop' }, t('notifyDesktop')),
-            ),
-          ),
+          field(t('notifyEnabled'), select(config.enabled ? '1' : '0', (v) => update({ enabled: v === '1' }), onOff)),
+          field(t('notifyRemoteControl'),
+            select(config.remoteControl ? '1' : '0', (v) => update({ remoteControl: v === '1' }), onOff),
+            h('small', null, t('notifyRemoteHint'))),
+          field(t('notifySuccessMode'), select(config.successMode || 'all', (successMode) => update({ successMode }), [
+            ['all', t('notifySuccessAll')], ['failures', t('notifySuccessFailures')],
+          ])),
+          div('gb-field-row',
+            field(t('notifyQuietStart'), setting('quietStart', '23:00')),
+            field(t('notifyQuietEnd'), setting('quietEnd', '08:00'))),
+          field(t('notifyInterval'), input(config.minIntervalSec || 10, (v) => update({ minIntervalSec: Number(v) || 10 }),
+            { type: 'number', min: 5, max: 300 })),
+          field(t('notifyMethod'), select(config.method, (method) => update({ method }), [
+            ['smtp', t('notifySmtp')], ['desktop', t('notifyDesktop')],
+          ])),
           config.method === 'smtp'
-            ? h(
-                'div',
-                null,
-                h('label', { className: 'gb-field' }, h('span', null, t('notifyEmail')), h('input', { value: config.email || '', onChange: (event) => update({ email: event.target.value }), placeholder: '123456@qq.com' })),
-                h('label', { className: 'gb-field' }, h('span', null, t('notifyAuth')), h('input', { type: 'password', value: config.authCode || '', onChange: (event) => update({ authCode: event.target.value }), placeholder: 'QQ 邮箱 SMTP 授权码' })),
-                h('label', { className: 'gb-field' }, h('span', null, t('notifyTo')), h('input', { value: config.to || '', onChange: (event) => update({ to: event.target.value }), placeholder: '123456@qq.com' })),
-              )
-            : h('label', { className: 'gb-field' }, h('span', null, t('notifyContact')), h('input', { value: config.contact || '', onChange: (event) => update({ contact: event.target.value }), placeholder: '文件传输助手' })),
-          config.lastError ? h('div', { className: 'gb-deck-error' }, h(Icon, { name: 'alert', size: 13 }), h('span', null, config.lastError)) : null,
-          h(
-            'div',
-            { className: 'gb-modal-foot-right' },
-            h('button', { type: 'button', className: 'gb-ghost-btn', onClick: test, disabled: busy }, t('notifyTest')),
-            h('button', { type: 'button', className: 'gb-primary-btn', onClick: save, disabled: busy || !dirty }, busy ? h(Spinner, { size: 12 }) : h(Icon, { name: 'check', size: 12 }), t('notifySave')),
+            ? h('div', null,
+                field(t('notifyEmail'), setting('email', '123456@qq.com')),
+                field(t('notifyAuth'), setting('authCode', 'QQ 邮箱 SMTP 授权码', 'password')),
+                field(t('notifyTo'), setting('to', '123456@qq.com')))
+            : field(t('notifyContact'), setting('contact', '文件传输助手')),
+          config.lastError ? div('gb-deck-error', renderIcon('alert', 13), h('span', null, config.lastError)) : null,
+          div('gb-modal-foot-right',
+            button({ className: 'gb-ghost-btn', onClick: test, disabled: busy }, t('notifyTest')),
+            button({ className: 'gb-primary-btn', onClick: save, disabled: busy || !dirty }, busy ? h(Spinner, { size: 12 }) : renderIcon('check', 12), t('notifySave')),
           ),
         ),
-        h(
-          'div',
-          { className: 'gb-deck-section' },
-          h('div', { className: 'gb-deck-section-head' }, h('span', null, t('notifyStatus'))),
-          h('div', { className: 'gb-deck-copy' }, config.lastSentAt ? `${t('lastSent')} ${formatRelative(config.lastSentAt, t)}` : t('notifyNoSend')),
+        div('gb-deck-section',
+          div('gb-deck-section-head', h('span', null, t('notifyStatus'))),
+          div('gb-deck-copy', config.lastSentAt ? `${t('lastSent')} ${formatRelative(config.lastSentAt, t)}` : t('notifyNoSend')),
         ),
-        h(
-          'div',
-          { className: 'gb-deck-section' },
-          h(
-            'div',
-            { className: 'gb-deck-section-head' },
+        div('gb-deck-section',
+          div('gb-deck-section-head',
             h('span', null, t('meetingTitle')),
-            h('span', { className: 'gb-mono gb-muted' }, meeting?.lastDate || '—'),
+            span('gb-mono gb-muted', meeting?.lastDate || '—'),
           ),
           h('p', { className: 'gb-deck-copy' }, t('meetingHint')),
-          h(
-            'label',
-            { className: 'gb-field' },
-            h('span', null, t('meetingEnabled')),
-            h(
-              'select',
-              {
-                value: meeting?.enabled === false ? '0' : '1',
-                onChange: (event) => updateMeeting({ enabled: event.target.value === '1' }),
-              },
-              h('option', { value: '1' }, t('notifyOn')),
-              h('option', { value: '0' }, t('notifyOff')),
-            ),
-          ),
-          h(
-            'label',
-            { className: 'gb-field' },
-            h('span', null, t('meetingWeekdaysOnly')),
-            h(
-              'select',
-              {
-                value: meeting?.weekdaysOnly ? '1' : '0',
-                onChange: (event) => updateMeeting({ weekdaysOnly: event.target.value === '1' }),
-              },
-              h('option', { value: '0' }, t('meetingEveryDay')),
-              h('option', { value: '1' }, t('meetingWorkdays')),
-            ),
-          ),
-          h(
-            'label',
-            { className: 'gb-field' },
-            h('span', null, t('meetingOnlyWhenWork')),
-            h(
-              'select',
-              {
-                value: meeting?.onlyWhenWork ? '1' : '0',
-                onChange: (event) => updateMeeting({ onlyWhenWork: event.target.value === '1' }),
-              },
-              h('option', { value: '0' }, t('meetingAlways')),
-              h('option', { value: '1' }, t('meetingWhenWork')),
-            ),
-          ),
-          h(
-            'button',
-            { type: 'button', className: 'gb-small-btn', disabled: meeting?.running, onClick: runMeeting },
-            meeting?.running ? h(Spinner, { size: 12 }) : h(Icon, { name: 'spark', size: 12 }),
+          field(t('meetingEnabled'), select(meeting?.enabled === false ? '0' : '1',
+            (v) => updateMeeting({ enabled: v === '1' }), onOff)),
+          field(t('meetingWeekdaysOnly'), select(meeting?.weekdaysOnly ? '1' : '0',
+            (v) => updateMeeting({ weekdaysOnly: v === '1' }), [['0', t('meetingEveryDay')], ['1', t('meetingWorkdays')]])),
+          field(t('meetingOnlyWhenWork'), select(meeting?.onlyWhenWork ? '1' : '0',
+            (v) => updateMeeting({ onlyWhenWork: v === '1' }), [['0', t('meetingAlways')], ['1', t('meetingWhenWork')]])),
+          button({ className: 'gb-small-btn', disabled: meeting?.running, onClick: runMeeting },
+            meeting?.running ? h(Spinner, { size: 12 }) : renderIcon('spark', 12),
             t('meetingRunNow'),
           ),
           meeting?.lastSummary
-            ? h(
-                'div',
-                { className: 'gb-meeting-minutes' },
-                h(
-                  'div',
-                  { className: 'gb-meeting-minutes-head' },
+            ? div('gb-meeting-minutes',
+                div('gb-meeting-minutes-head',
                   h('span', null, t('meetingLastMinutes')),
-                  h('span', { className: 'gb-mono' }, meeting.lastDate || ''),
+                  span('gb-mono', meeting.lastDate || ''),
                 ),
                 h('p', null, truncateText(meeting.lastSummary, 600)),
-                h(
-                  'div',
-                  { className: 'gb-meeting-actions' },
+                div('gb-meeting-actions',
                   meeting.groupId && onOpenThread
-                    ? h(
-                        'button',
-                        {
-                          type: 'button',
-                          className: 'gb-small-btn',
-                          onClick: () => onOpenThread(meeting.groupId),
-                        },
+                    ? button({
+                        className: 'gb-small-btn',
+                        onClick: () => onOpenThread(meeting.groupId),
+                      },
                         t('openMeetingGroup'),
                       )
                     : null,
-                  h(
-                    'button',
-                    { type: 'button', className: 'gb-small-btn', onClick: exportMinutes },
-                    h(Icon, { name: 'arrowDown', size: 11 }),
+                  button({ className: 'gb-small-btn', onClick: exportMinutes },
+                    renderIcon('arrowDown', 11),
                     t('meetingExport'),
                   ),
                 ),
               )
             : h('p', { className: 'gb-deck-copy' }, t('meetingNoMinutes')),
           (meeting?.history || []).length > 1
-            ? h(
-                'div',
-                { className: 'gb-meeting-history' },
-                h('div', { className: 'gb-meeting-history-head' }, h('span', null, t('meetingHistory'))),
+            ? div('gb-meeting-history',
+                div('gb-meeting-history-head', h('span', null, t('meetingHistory'))),
                 h('input', {
                   className: 'gb-meeting-search',
                   value: historyQuery,
@@ -6894,7 +5351,7 @@ window.__ModuleLoader__.load({
                           'summary',
                           null,
                           h('span', null, entry.date),
-                          h('span', { className: 'gb-mono' }, t('meetingChars', { n: entry.summary.length })),
+                          span('gb-mono', t('meetingChars', { n: entry.summary.length })),
                         ),
                         h('p', null, entry.summary),
                       ),
@@ -6902,28 +5359,16 @@ window.__ModuleLoader__.load({
               )
             : null,
         ),
-        h(
-          'div',
-          { className: 'gb-deck-section' },
-          h('div', { className: 'gb-deck-section-head' }, h('span', null, t('budgetTitle'))),
+        div('gb-deck-section',
+          div('gb-deck-section-head', h('span', null, t('budgetTitle'))),
           h('p', { className: 'gb-deck-copy' }, t('budgetHint')),
-          h(
-            'label',
-            { className: 'gb-field' },
-            h('span', null, t('budgetPreset')),
-            h(
-              'select',
-              {
-                value: budgetPreset,
-                onChange: (event) => {
-                  const profile = budgetProfiles.find((item) => item.id === event.target.value)
-                  if (profile) updateBudget({ maxMs: profile.maxMs, maxTools: profile.maxTools, maxTokens: profile.maxTokens })
-                },
-              },
-              budgetPreset === 'custom' ? h('option', { value: 'custom', disabled: true }, t('budgetCustom')) : null,
-              budgetProfiles.map((profile) => h('option', { key: profile.id, value: profile.id }, profile.label)),
-            ),
-          ),
+          field(t('budgetPreset'), select(budgetPreset, (value) => {
+            const profile = budgetProfiles.find((item) => item.id === value)
+            if (profile) updateBudget({ maxMs: profile.maxMs, maxTools: profile.maxTools, maxTokens: profile.maxTokens })
+          }, [
+            ...(budgetPreset === 'custom' ? [['custom', t('budgetCustom'), true]] : []),
+            ...budgetProfiles.map((profile) => [profile.id, profile.label]),
+          ])),
           h('p', { className: 'gb-deck-copy' }, t('budgetUsage', { used: formatTokens(usedTokens), max: formatTokens(budget.maxTokens) })),
           h(
             'p',
@@ -6935,14 +5380,13 @@ window.__ModuleLoader__.load({
           quota
             ? h('p', { className: 'gb-deck-copy' }, t('budgetDailyUsage', { used: formatTokens(quota.tokens || 0), max: formatTokens(quota.limit || 0) }))
             : null,
-          h(
-            'div',
-            { className: 'gb-field-row' },
-            h('label', { className: 'gb-field' }, h('span', null, t('budgetMinutes')), h('input', { type: 'number', min: 1, max: 1440, value: Math.round((budget.maxMs || 0) / 60000), onChange: (event) => updateBudget({ maxMs: (Number(event.target.value) || 1) * 60000 }) })),
-            h('label', { className: 'gb-field' }, h('span', null, t('budgetTools')), h('input', { type: 'number', min: 1, max: 10000, value: budget.maxTools || 1, onChange: (event) => updateBudget({ maxTools: Number(event.target.value) || 1 }) })),
-          ),
-          h('label', { className: 'gb-field' }, h('span', null, t('budgetTokens')), h('input', { type: 'number', min: 1000, max: 50000000, step: 1000, value: budget.maxTokens || 1000, onChange: (event) => updateBudget({ maxTokens: Number(event.target.value) || 1000 }) })),
-          h('label', { className: 'gb-field' }, h('span', null, t('budgetDailyTokens')), h('input', { type: 'number', min: 1000, max: 50000000, step: 1000, value: budget.dailyTokens || 2000000, onChange: (event) => updateBudget({ dailyTokens: Number(event.target.value) || 2000000 }) }), h('small', null, t('budgetDailyHint'))),
+          div('gb-field-row',
+            field(t('budgetMinutes'), input(Math.round((budget.maxMs || 0) / 60000),
+              (v) => updateBudget({ maxMs: (Number(v) || 1) * 60000 }), { type: 'number', min: 1, max: 1440 })),
+            field(t('budgetTools'), input(budget.maxTools || 1,
+              (v) => updateBudget({ maxTools: Number(v) || 1 }), { type: 'number', min: 1, max: 10000 }))),
+          field(t('budgetTokens'), tokenLimit('maxTokens', 1000)),
+          field(t('budgetDailyTokens'), tokenLimit('dailyTokens', 2000000), h('small', null, t('budgetDailyHint'))),
         ),
       )
     }
@@ -6980,30 +5424,20 @@ window.__ModuleLoader__.load({
       return h(
         'aside',
         { className: 'gb-deck', 'aria-label': t('localComputer') },
-        h(
-          'div',
-          { className: 'gb-deck-head' },
-          h(
-            'div',
-            { className: 'gb-deck-title' },
-            h(Icon, { name: 'rail', size: 18 }),
-            h('span', { className: 'gb-deck-name' }, t('localComputer')),
+        div('gb-deck-head',
+          div('gb-deck-title',
+            renderIcon('rail', 18),
+            span('gb-deck-name', t('localComputer')),
           ),
-          h(
-            'div',
-            { className: 'gb-deck-head-right' },
-            h('span', { className: 'gb-live-pill' },
+          div('gb-deck-head-right',
+            span('gb-live-pill',
               h(StatusDot, { running: !offline, idle: offline }), t(offline ? 'offline' : 'live')),
-            h(
-              'button',
-              { type: 'button', className: 'gb-icon-btn gb-deck-close', onClick: onClose, 'aria-label': t('close') },
-              h(Icon, { name: 'close', size: 15 }),
+            button({ className: 'gb-icon-btn gb-deck-close', onClick: onClose, 'aria-label': t('close') },
+              renderIcon('close', 15),
             ),
           ),
         ),
-        h(
-          'div',
-          { className: 'gb-tabs' },
+        div('gb-tabs',
           [
             ...(snap.desktop ? [['desktop', 'pointer']] : []),
             ['computer', 'computer'],
@@ -7023,7 +5457,7 @@ window.__ModuleLoader__.load({
                 'aria-pressed': tab === key,
                 onClick: () => setTab(key),
               },
-              h(Icon, { name: icon, size: 14 }),
+              renderIcon(icon, 14),
               h('span', null, t(key)),
             ),
           ),
@@ -7065,26 +5499,18 @@ window.__ModuleLoader__.load({
       if (!checkpoint) return null
       const cleanPrompt = cleanProblemReason(checkpoint.prompt)
       const cleanError = cleanProblemReason(checkpoint.error)
-      return h(
-        'div',
-        { className: 'gb-checkpoint' },
-        h(
-          'div',
-          { className: 'gb-checkpoint-head' },
-          h(Icon, { name: 'alert', size: 13 }),
+      return div('gb-checkpoint',
+        div('gb-checkpoint-head',
+          renderIcon('alert', 13),
           h('b', null, t('checkpointTitle')),
-          h('span', { className: 'gb-mono gb-muted' }, formatRelative(checkpoint.at, t)),
+          span('gb-mono gb-muted', formatRelative(checkpoint.at, t)),
         ),
         h('p', { className: 'gb-checkpoint-prompt' }, truncateText(cleanPrompt, 220)),
         cleanError ? h('p', { className: 'gb-checkpoint-error' }, truncateText(cleanError, 220)) : null,
-        h(
-          'div',
-          { className: 'gb-checkpoint-actions' },
-          h('span', { className: 'gb-checkpoint-hint' }, t('checkpointHint')),
-          h(
-            'button',
-            { type: 'button', className: 'gb-small-btn', onClick: onResume, disabled: busy },
-            busy ? h(Spinner, { size: 12 }) : h(Icon, { name: 'refresh', size: 12 }),
+        div('gb-checkpoint-actions',
+          span('gb-checkpoint-hint', t('checkpointHint')),
+          button({ className: 'gb-small-btn', onClick: onResume, disabled: busy },
+            busy ? h(Spinner, { size: 12 }) : renderIcon('refresh', 12),
             t('resume'),
           ),
         ),
@@ -7143,30 +5569,20 @@ window.__ModuleLoader__.load({
         onAnswer(question.questions.map((item) => ({ id: item.id, selected: [] })))
       }
 
-      return h(
-        'div',
-        { className: 'gb-pending-wrap' },
+      return div('gb-pending-wrap',
         approval
-          ? h(
-              'div',
-              { className: 'gb-pending is-approval' },
-              h(
-                'div',
-                { className: 'gb-pending-head' },
-                h('span', { className: 'gb-pending-kicker' }, t(approval.native ? 'approvalNativeKicker' : 'approvalKicker')),
-                h('span', { className: 'gb-pending-title' }, t(approval.native ? 'approvalNativeTitle' : 'approvalTitle')),
+          ? div('gb-pending is-approval',
+              div('gb-pending-head',
+                span('gb-pending-kicker', t(approval.native ? 'approvalNativeKicker' : 'approvalKicker')),
+                span('gb-pending-title', t(approval.native ? 'approvalNativeTitle' : 'approvalTitle')),
               ),
-              h(
-                'div',
-                { className: 'gb-pending-body' },
-                h('div', { className: 'gb-pending-reason' }, h('span', null, `${approval.botName || t('tool_default')} · `), h('b', null, toolLabel(approval.toolName, t))),
+              div('gb-pending-body',
+                div('gb-pending-reason', h('span', null, `${approval.botName || t('tool_default')} · `), h('b', null, toolLabel(approval.toolName, t))),
                 approval.reason ? h('p', null, approval.reason) : null,
-                h('div', { className: 'gb-pending-hint' }, t(approval.toolName === 'cua-app-access' ? 'desktopAskHint'
+                div('gb-pending-hint', t(approval.toolName === 'cua-app-access' ? 'desktopAskHint'
                   : approval.toolName === 'cua-system-input' ? 'desktopInputHint' : approval.native ? 'approvalNativeHint' : 'approvalHint')),
               ),
-              h(
-                'div',
-                { className: 'gb-pending-actions' },
+              div('gb-pending-actions',
                 approval.native
                   ? [
                       h(
@@ -7177,7 +5593,7 @@ window.__ModuleLoader__.load({
                       h(
                         'button',
                         { key: 'native', type: 'button', className: 'gb-pending-btn is-primary', onClick: onNative },
-                        h(Icon, { name: 'computer', size: 12 }),
+                        renderIcon('computer', 12),
                         t('approvalNativeOpen'),
                       ),
                     ]
@@ -7198,42 +5614,31 @@ window.__ModuleLoader__.load({
             )
           : null,
         question
-          ? h(
-              'div',
-              { className: 'gb-pending' },
-              h(
-                'div',
-                { className: 'gb-pending-head' },
-                h('span', { className: 'gb-pending-kicker' }, t('questionKicker')),
-                h('span', { className: 'gb-pending-title' }, t('questionTitle')),
-                h('span', { className: 'gb-pending-count' }, `${question.questions.length}`),
+          ? div('gb-pending',
+              div('gb-pending-head',
+                span('gb-pending-kicker', t('questionKicker')),
+                span('gb-pending-title', t('questionTitle')),
+                span('gb-pending-count', `${question.questions.length}`),
               ),
-              h(
-                'div',
-                { className: 'gb-pending-body' },
+              div('gb-pending-body',
                 question.questions.map((item, index) =>
                   h(
                     'div',
                     { className: 'gb-question', key: item.id || index },
-                    item.header ? h('div', { className: 'gb-question-header' }, item.header) : null,
-                    h('div', { className: 'gb-question-text' }, item.question),
+                    item.header ? div('gb-question-header', item.header) : null,
+                    div('gb-question-text', item.question),
                     item.detail ? h('pre', { className: 'gb-question-detail' }, item.detail) : null,
-                    item.multiSelect ? h('div', { className: 'gb-question-multi' }, t('questionMulti')) : null,
+                    item.multiSelect ? div('gb-question-multi', t('questionMulti')) : null,
                     (item.options || []).length > 0
-                      ? h(
-                          'div',
-                          { className: 'gb-question-options' },
+                      ? div('gb-question-options',
                           item.options.map((option) =>
-                            h(
-                              'button',
-                              {
-                                type: 'button',
-                                key: option.label,
-                                className: `gb-question-option${valueFor(item.id).selected.includes(option.label) ? ' is-active' : ''}`,
-                                onClick: () => toggleOption(item, option.label),
-                                title: option.description || option.label,
-                              },
-                              h('span', { className: 'gb-option-mark' }, valueFor(item.id).selected.includes(option.label) ? '✓' : ''),
+                            button({
+                              key: option.label,
+                              className: `gb-question-option${valueFor(item.id).selected.includes(option.label) ? ' is-active' : ''}`,
+                              onClick: () => toggleOption(item, option.label),
+                              title: option.description || option.label,
+                            },
+                              span('gb-option-mark', valueFor(item.id).selected.includes(option.label) ? '✓' : ''),
                               h('span', null, option.label),
                             ),
                           ),
@@ -7251,19 +5656,13 @@ window.__ModuleLoader__.load({
                     ),
                   ),
                 ),
-                h('div', { className: 'gb-pending-hint' }, t('questionHint')),
+                div('gb-pending-hint', t('questionHint')),
               ),
-              h(
-                'div',
-                { className: 'gb-pending-actions' },
-                h(
-                  'button',
-                  { type: 'button', className: 'gb-pending-btn', disabled: submitting, onClick: skip },
+              div('gb-pending-actions',
+                button({ className: 'gb-pending-btn', disabled: submitting, onClick: skip },
                   t('questionSkip'),
                 ),
-                h(
-                  'button',
-                  { type: 'button', className: 'gb-pending-btn is-primary', disabled: submitting, onClick: submit },
+                button({ className: 'gb-pending-btn is-primary', disabled: submitting, onClick: submit },
                   submitting ? h(Spinner, { size: 12 }) : null,
                   submitting ? t('questionSubmitting') : t('questionSubmit'),
                 ),
@@ -7278,22 +5677,36 @@ window.__ModuleLoader__.load({
         'div',
         { className: 'gb-root gb-loading', 'data-theme': theme },
         h('style', null, CSS),
-        h(
-          'div',
-          { className: 'gb-loading-card' },
+        div('gb-loading-card',
           h(Orb, { size: 74, working: true }),
-          h('div', { className: 'gb-kicker' }, error ? t('backendDown') : t('loading')),
+          div('gb-kicker', error ? t('backendDown') : t('loading')),
           h('h1', null, error ? t('backendDown') : t('welcomeTitle')),
           h('p', null, error ? t('backendHint') : t('welcomeSub')),
           error ? h('code', { className: 'gb-error-code' }, error) : null,
-          h(
-            'button',
-            { type: 'button', className: 'gb-primary-btn', onClick: onRetry },
-            h(Icon, { name: 'refresh', size: 16 }),
+          button({ className: 'gb-primary-btn', onClick: onRetry },
+            renderIcon('refresh', 16),
             t('reload'),
           ),
         ),
       )
+    }
+
+    // Polls return fresh JSON. Keep row identity only when every field matches,
+    // including nested speakers, quotes and tool arguments. Never trust IDs alone.
+    function reuseRows(previous, rows) {
+      if (previous === rows || !Array.isArray(previous) || !Array.isArray(rows)) return rows
+      let unchanged = previous.length === rows.length
+      const result = rows.map((row, i) => {
+        const before = previous[i]
+        if (before === row) return row
+        const keys = row && Object.keys(row)
+        if (before && keys && Object.keys(before).length === keys.length &&
+          keys.every((key) => before[key] === row[key] ||
+            (typeof row[key] === 'object' && JSON.stringify(before[key]) === JSON.stringify(row[key])))) return before
+        unchanged = false
+        return row
+      })
+      return unchanged ? previous : result
     }
 
     // The selected id always comes from the displayed snapshot. A later selection
@@ -7332,6 +5745,12 @@ window.__ModuleLoader__.load({
           if (view.epoch !== epoch) return view
           const next = typeof update === 'function' ? update(view.snap) : update
           if (next?.thread?.id !== view.snap?.thread?.id || next?.ts < view.snap?.ts) return view
+          if (next?.items && next.thread && next.items !== view.snap?.items) {
+            const items = reuseRows(view.snap?.items, next.items)
+            const pins = reuseRows(view.snap?.thread?.pinnedMessages, next.thread.pinnedMessages)
+            const thread = pins === next.thread.pinnedMessages ? next.thread : { ...next.thread, pinnedMessages: pins }
+            return { ...view, snap: { ...next, items, thread } }
+          }
           return { ...view, snap: next }
         })
       }, [epoch])
@@ -7343,8 +5762,17 @@ window.__ModuleLoader__.load({
     const emptyDraft = { text: '', files: [], quote: null, uploads: 0, sending: false, pending: null }
     const hasDraft = (entry) => Boolean(entry.text || entry.files.length || entry.quote || entry.uploads || entry.failed)
     function useThreadDraft(threadId, botId) {
-      const [drafts, setDrafts] = useState(() => new Map())
+      const [{ drafts, draftIds }, setState] = useState(() => ({ drafts: new Map(), draftIds: new Set() }))
       const cache = useRef(drafts)
+      const commit = useCallback((drafts) => {
+        cache.current = drafts
+        // Only membership affects the sidebar. Editing a draft keeps the same badge.
+        const ids = [...drafts].filter(([, item]) => hasDraft(item)).map(([id]) => id)
+        setState(({ draftIds }) => {
+          const same = ids.length === draftIds.size && ids.every((id) => draftIds.has(id))
+          return { drafts, draftIds: same ? draftIds : new Set(ids) }
+        })
+      }, [])
       const editDraft = useCallback((change, generation) => {
         if (!threadId) return null
         const entry = cache.current.get(threadId) || emptyDraft
@@ -7355,24 +5783,21 @@ window.__ModuleLoader__.load({
         const copy = new Map(cache.current)
         if (hasDraft(next) || next.sending || next.pending) copy.set(threadId, next)
         else copy.delete(threadId)
-        cache.current = copy
-        setDrafts(copy)
+        commit(copy)
         return next
-      }, [threadId, botId])
+      }, [threadId, botId, commit])
       const forgetDrafts = useCallback((matches) => {
         const next = new Map(cache.current)
         for (const [id, entry] of next) {
           if (matches(id, entry)) next.delete(id)
         }
-        cache.current = next
-        setDrafts(next)
-      }, [])
+        commit(next)
+      }, [commit])
       const setDraft = useCallback((value) => {
         return editDraft(({ text }) => ({ text: typeof value === 'function' ? value(text) : value }))
       }, [editDraft])
       const setQuoteTarget = useCallback((quote) => editDraft({ quote }), [editDraft])
       const setPending = useCallback((pending) => editDraft({ pending }), [editDraft])
-      const draftIds = useMemo(() => new Set([...drafts].filter(([, item]) => hasDraft(item)).map(([id]) => id)), [drafts])
       return { entry: drafts.get(threadId) || emptyDraft, editDraft, forgetDrafts, setDraft, setQuoteTarget, setPending, draftIds }
     }
 
@@ -7410,7 +5835,7 @@ window.__ModuleLoader__.load({
       const [theme, setTheme] = useState(() => {
         try {
           const saved = localStorage.getItem('dsh-bot-theme')
-          return ['dark', 'warm', 'ink', 'aurora', 'ember'].includes(saved) ? saved : 'dark'
+          return themeOrder.includes(saved) ? saved : 'dark'
         } catch {
           return 'dark'
         }
@@ -8123,6 +6548,9 @@ window.__ModuleLoader__.load({
       const addSpecialist = useCallback(() => {
         openBotEditor({ id: null, name: '', emoji: '🤖', tagline: '', persona: '', role: 'member' })
       }, [openBotEditor])
+      const chooseStarter = useCallback((prompt) => {
+        insertDraft((text) => text.trim() ? text.trimEnd() + '\n' + prompt : prompt)
+      }, [insertDraft])
 
       const retryModel = useCallback(async () => {
         try {
@@ -8357,7 +6785,7 @@ window.__ModuleLoader__.load({
             showToast(error.message)
           }
         },
-        [snap, threadId, showToast, t, setSnap],
+        [snap?.thread?.pinnedMessages, threadId, showToast, t, setSnap],
       )
 
       useEffect(() => {
@@ -8478,13 +6906,7 @@ window.__ModuleLoader__.load({
         if (!threadId) return
         try {
           const data = await apiGet(`/export?threadId=${encodeURIComponent(threadId)}`)
-          const blob = new Blob([data.markdown || ''], { type: 'text/markdown;charset=utf-8' })
-          const url = URL.createObjectURL(blob)
-          const anchor = document.createElement('a')
-          anchor.href = url
-          anchor.download = data.filename || 'dsh-thread.md'
-          anchor.click()
-          setTimeout(() => URL.revokeObjectURL(url), 2_000)
+          downloadMarkdown(data, 'dsh-thread.md')
           showToast(t(data.truncated ? 'exportTruncated' : 'exported'))
         } catch (error) {
           showToast(`${t('exportFailed')}: ${error.message}`)
@@ -8580,12 +7002,12 @@ window.__ModuleLoader__.load({
               pending: null,
               ...(current.text || current.files.length || current.quote || current.uploads
                 ? { failed: messageText }
-                : { text: fromComposer ? draft : text, files, quote }),
+                : { text: fromComposer ? raw : text, files, quote }),
             }), request.generation)
             if (restored) showToast(`${t('sendFailed')}: ${error.message}`)
           }
         },
-        [draft, difficulty, editDraft, isCurrent, quoteTarget, requestNotifications, sending, setPending, setSnap, showToast, snap, t, threadId, uploading],
+        [difficulty, editDraft, isCurrent, quoteTarget, requestNotifications, sending, setPending, setSnap, showToast, snap, t, threadId, uploading],
       )
 
       const stop = useCallback(async () => {
@@ -8696,6 +7118,13 @@ window.__ModuleLoader__.load({
         setRightOpen(true)
       }, [])
 
+      const openOverview = useCallback(() => setOverviewOpen(true), [])
+      const closeRail = useCallback(() => setRailOpen(false), [])
+      const openGuide = useCallback(() => {
+        setGuideStep(0)
+        setGuideOpen(true)
+      }, [])
+
       const jumpToLatest = useCallback(() => {
         const element = scrollRef.current
         if (!element) return
@@ -8715,148 +7144,41 @@ window.__ModuleLoader__.load({
         })
       }, [])
 
-      if (!booted) return h(LoadingScreen, { t, theme, error: bootError, onRetry: () => setBootNonce((value) => value + 1) })
-      if (!snap) return h(LoadingScreen, { t, theme, onRetry: () => setBootNonce((value) => value + 1) })
-
-      const baseItems = snap.items || []
-      let items = baseItems
-      if (olderItems.length > 0) {
+      const items = useMemo(() => {
+        const recent = snap?.items || []
+        if (!olderItems.length) return recent
         const seen = new Set()
-        items = [...olderItems, ...baseItems]
-          .filter((item) => {
-            const key = item.id || `${item.kind}:${item.seq}`
-            if (seen.has(key)) return false
-            seen.add(key)
-            return true
-          })
-          .sort((left, right) => (left.time || 0) - (right.time || 0))
-      }
+        return [...olderItems, ...recent].filter((item) => {
+          const key = item.id || `${item.kind}:${item.seq}`
+          if (seen.has(key)) return false
+          seen.add(key)
+          return true
+        }).sort((left, right) => (left.time || 0) - (right.time || 0))
+      }, [snap?.items, olderItems])
+      const pinnedList = useMemo(() => {
+        const thread = snap?.thread
+        if (Array.isArray(thread?.pinnedMessages)) return thread.pinnedMessages
+        return thread?.pinnedMessage ? [thread.pinnedMessage] : []
+      }, [snap?.thread?.pinnedMessages, snap?.thread?.pinnedMessage])
+
+      if (!booted || !snap) return h(LoadingScreen, { t, theme, error: bootError, onRetry: () => setBootNonce((value) => value + 1) })
+
       const stream = snap.stream
       const running = Boolean(snap.thread?.running)
       const thread = snap.thread
       const channel = snap.channel || null
       const groupMode = Boolean(channel)
-      const pinnedList = Array.isArray(thread?.pinnedMessages)
-        ? thread.pinnedMessages
-        : thread?.pinnedMessage
-          ? [thread.pinnedMessage]
-          : []
       const liveQuestion = snap.question
       const liveApproval = snap.approval
-      const ghost =
-        stream && (stream.text || stream.reasoning)
-          ? {
-              kind: 'assistant',
-              seq: 'stream',
-              time: Date.now(),
-              text: stream.text || '',
-              reasoning: stream.reasoning || '',
-              model: thread?.model,
-              speaker: stream.speaker || null,
-              botId: stream.botId || null,
-              streaming: true,
-            }
-          : null
+      const ghost = Boolean(stream?.text || stream?.reasoning)
       const pendingItem = pending
         ? { kind: 'user', seq: 'pending', time: pending.at, text: pending.text, quote: pending.quote, pending: true }
         : null
 
-      const reasoningGroups = new Map()
-      let groupKey = 'turn-initial'
-      if (!groupMode) {
-        for (const item of items) {
-          if (item.kind === 'user') groupKey = `turn-${item.seq}`
-          if (item.kind === 'assistant' && item.reasoning) {
-            const previous = reasoningGroups.get(groupKey) || ''
-            reasoningGroups.set(groupKey, previous ? `${previous}\n\n${item.reasoning}` : item.reasoning)
-          }
-        }
-      }
-      const activeGroupKey = groupKey
-      if (!groupMode && ghost?.reasoning) {
-        const previous = reasoningGroups.get(activeGroupKey) || ''
-        reasoningGroups.set(activeGroupKey, previous ? `${previous}\n\n${ghost.reasoning}` : ghost.reasoning)
-      }
-
-      const content = []
-      let run = []
-      const renderedReasoning = new Set()
-      const itemKey = (item) => `${item.botId || ''}-${item.kind}-${item.seq}`
-      const flushRun = () => {
-        if (run.length > 0) {
-          content.push(h(ActivityRun, { key: `run-${run[0].botId || ''}-${run[0].seq}`, items: run, t }))
-          run = []
-        }
-      }
-      const pushReasoning = (key) => {
-        if (groupMode) return
-        const text = reasoningGroups.get(key)
-        if (!text || renderedReasoning.has(key)) return
-        renderedReasoning.add(key)
-        content.push(
-          h(ReasoningBox, {
-            key: `reasoning-${key}`,
-            reasoning: text,
-            t,
-            streaming: running && key === activeGroupKey,
-          }),
-        )
-      }
-      let activeGroup = 'turn-initial'
-      for (const item of items) {
-        if (item.kind === 'assignment') {
-          flushRun()
-          content.push(h(AssignmentCard, { key: itemKey(item), item, t, onRetry: retryAssignment }))
-          continue
-        }
-        if (item.kind === 'activity') {
-          run.push(item)
-          continue
-        }
-        flushRun()
-        if (item.kind === 'user') {
-          activeGroup = `turn-${item.seq}`
-          content.push(h(MessageItem, { key: itemKey(item), item, t, voice, onSpeak: (text) => speakText(text, t), onRetry: retry }))
-          continue
-        }
-        if (item.kind === 'assistant') {
-          pushReasoning(activeGroup)
-          if (!String(item.text || '').trim()) continue
-        }
-        content.push(
-          h(MessageItem, {
-            key: itemKey(item),
-            item,
-            t,
-            voice,
-            hideReasoning: item.kind === 'assistant',
-            onSpeak: (text) => speakText(text, t),
-            onRetry: retry,
-            onQuote: groupMode ? quoteMessage : undefined,
-            onPin: pinChatMessage,
-            pinned: pinnedList.some((entry) => entry.id === item.id),
-          }),
-        )
-      }
-      flushRun()
-      if (ghost) {
-        pushReasoning(activeGroup)
-        if (String(ghost.text || '').trim()) {
-          content.push(
-            h(MessageItem, {
-              key: 'stream',
-              item: ghost,
-              t,
-              voice,
-              hideReasoning: true,
-              onSpeak: (text) => speakText(text, t),
-              onRetry: retry,
-              onQuote: groupMode ? quoteMessage : undefined,
-              onPin: pinChatMessage,
-            }),
-          )
-        }
-      }
+      const content = [h(Transcript, {
+        key: 'history', items, stream, model: thread.model, running, groupMode, pinnedList, voice, t,
+        retry, retryAssignment, quoteMessage, pinChatMessage,
+      })]
       if (pendingItem) content.push(h(UserMessage, { key: 'pending', item: pendingItem, pending: true, t }))
       if (running && !ghost && !pendingItem) {
         content.push(h(WorkingStrip, { key: 'working', items, t, waiting: Boolean(snap.approval || snap.question) }))
@@ -8898,65 +7220,13 @@ window.__ModuleLoader__.load({
           }),
         )
       }
-      const quickActions = [
-        {
-          id: 'overview',
-          icon: 'activity',
-          label: t('overview'),
-          run: () => { setSearchOpen(false); setOverviewOpen(true) },
-        },
-        {
-          id: 'new',
-          icon: 'plus',
-          label: t('newTask'),
-          hint: 'Ctrl N',
-          run: () => {
-            setSearchOpen(false)
-            createTask()
-          },
-        },
-        {
-          id: 'specialist',
-          icon: 'agents',
-          label: t('teamTemplate'),
-          hint: '',
-          run: () => {
-            setSearchOpen(false)
-            addSpecialist()
-          },
-        },
-        {
-          id: 'memory',
-          icon: 'brain',
-          label: t('memoryTitle'),
-          hint: '',
-          run: () => {
-            setSearchOpen(false)
-            openMemory()
-          },
-        },
-        {
-          id: 'guide',
-          icon: 'help',
-          label: t('guideOpen'),
-          hint: '',
-          run: () => {
-            setSearchOpen(false)
-            setGuideStep(0)
-            setGuideOpen(true)
-          },
-        },
-        {
-          id: 'theme',
-          icon: 'sparkles',
-          label: t('theme'),
-          hint: '',
-          run: () => {
-            const order = ['dark', 'warm', 'ink', 'aurora', 'ember']
-            setTheme(order[(order.indexOf(theme) + 1) % order.length])
-            setSearchOpen(false)
-          },
-        },
+      const quickActions = () => [
+        ['overview', 'activity', 'overview', openOverview],
+        ['new', 'plus', 'newTask', createTask, 'Ctrl N'],
+        ['specialist', 'agents', 'teamTemplate', addSpecialist],
+        ['memory', 'brain', 'memoryTitle', openMemory],
+        ['guide', 'help', 'guideOpen', openGuide],
+        ['theme', 'sparkles', 'theme', () => setTheme(themeOrder[(themeOrder.indexOf(theme) + 1) % themeOrder.length])],
       ]
       const updateInfo = snap?.update
       const updateVisible = Boolean(updateInfo?.available && updateInfo.latest && updateInfo.latest !== dismissedUpdate)
@@ -8982,8 +7252,7 @@ window.__ModuleLoader__.load({
         },
         h('style', null, CSS),
         railOpen
-          ? h('button', {
-              type: 'button',
+          ? button({
               className: 'gb-rail-backdrop',
               'aria-label': t('close'),
               onClick: () => setRailOpen(false),
@@ -9001,14 +7270,12 @@ window.__ModuleLoader__.load({
           quota: snap.quota,
           offline,
           draftIds,
-          onOverview: () => setOverviewOpen(true),
+          onOverview: openOverview,
           bots: snap.bots || [],
           activeBotId: snap.activeBotId || snap.bot?.id,
           onSelectBot: selectBot,
-          onNewBot: () => openBotEditor({ id: null, name: '', emoji: '◉' }),
-          onEditBot: (bot) =>
-            openBotEditor((snap.bots || []).find((item) => item.id === bot?.id) || bot),
-          onNewGroup: () => openGroupEditor(null),
+          onEditBot: openBotEditor,
+          onNewGroup: openGroupEditor,
           onTeam: addSpecialist,
           onPin: pinThread,
           onReorder: reorderThreads,
@@ -9019,11 +7286,8 @@ window.__ModuleLoader__.load({
           onNew: createTask,
           onDelete: deleteTask,
           onMemory: openMemory,
-          onGuide: () => {
-            setGuideStep(0)
-            setGuideOpen(true)
-          },
-          onClose: () => setRailOpen(false),
+          onGuide: openGuide,
+          onClose: closeRail,
           t,
           open: railOpen,
         }),
@@ -9052,138 +7316,99 @@ window.__ModuleLoader__.load({
             t,
           }),
           updateVisible
-            ? h(
-                'div',
-                { className: 'gb-update-banner' },
-                h(Icon, { name: 'arrowDown', size: 14 }),
-                h(
-                  'div',
-                  { className: 'gb-update-text' },
+            ? div('gb-update-banner',
+                renderIcon('arrowDown', 14),
+                div('gb-update-text',
                   h('strong', null, t('updateAvailable', { version: updateInfo.latest })),
                   h('span', null, t('updateHint')),
                 ),
-                h('button', { type: 'button', className: 'gb-small-btn', onClick: openUpdate }, t('updateDownload')),
-                h('button', { type: 'button', className: 'gb-icon-btn', onClick: dismissUpdate, 'aria-label': t('updateLater') }, h(Icon, { name: 'close', size: 13 })),
+                button({ className: 'gb-small-btn', onClick: openUpdate }, t('updateDownload')),
+                button({ className: 'gb-icon-btn', onClick: dismissUpdate, 'aria-label': t('updateLater') }, renderIcon('close', 13)),
               )
             : null,
           stalled && running
-            ? h(
-                'div',
-                { className: 'gb-stall-banner' },
-                h(Icon, { name: 'alert', size: 14 }),
+            ? div('gb-stall-banner',
+                renderIcon('alert', 14),
                 h('span', null, t('stalledHint')),
-                h('button', { type: 'button', className: 'gb-small-btn', onClick: () => { progressRef.current = { at: Date.now(), key: progressRef.current.key }; setStalled(false) } }, t('stalledWait')),
-                h('button', { type: 'button', className: 'gb-small-btn', onClick: stop }, t('stop')),
+                button({ className: 'gb-small-btn', onClick: () => { progressRef.current = { at: Date.now(), key: progressRef.current.key }; setStalled(false) } }, t('stalledWait')),
+                button({ className: 'gb-small-btn', onClick: stop }, t('stop')),
               )
             : null,
           offline
-            ? h(
-                'div',
-                { className: 'gb-offline' },
-                h(Icon, { name: 'alert', size: 14 }),
+            ? div('gb-offline',
+                renderIcon('alert', 14),
                 h('span', null, t('offlineBanner')),
-                h('span', { className: 'gb-offline-sub' }, t('offlineHint')),
+                span('gb-offline-sub', t('offlineHint')),
               )
             : null,
           snap.modelReady === false
-            ? h(
-                'div',
-                { className: 'gb-model-warning' },
-                h(Icon, { name: 'alert', size: 14 }),
-                h(
-                  'div',
-                  { className: 'gb-model-warning-text' },
+            ? div('gb-model-warning',
+                renderIcon('alert', 14),
+                div('gb-model-warning-text',
                   h('strong', null, t('modelMissing')),
                   h('span', null, t('modelMissingHint')),
                 ),
-                h(
-                  'button',
-                  { type: 'button', className: 'gb-small-btn', onClick: retryModel },
+                button({ className: 'gb-small-btn', onClick: retryModel },
                   t('modelRetry'),
                 ),
               )
             : null,
           pinnedList.length > 0
-            ? h(
-                'div',
-                { className: 'gb-pinned-wrap' },
-                h(
-                  'div',
-                  { className: 'gb-pinned' },
-                  h(Icon, { name: 'pin', size: 12 }),
-                  h(
-                    'button',
-                    {
-                      type: 'button',
-                      className: 'gb-pinned-body',
-                      onClick: () => jumpToMessage(pinnedList[0].id),
-                      title: t('pinnedMessage'),
-                    },
-                    h(
-                      'span',
-                      { className: 'gb-pinned-label' },
+            ? div('gb-pinned-wrap',
+                div('gb-pinned',
+                  renderIcon('pin', 12),
+                  button({
+                    className: 'gb-pinned-body',
+                    onClick: () => jumpToMessage(pinnedList[0].id),
+                    title: t('pinnedMessage'),
+                  },
+                    span('gb-pinned-label',
                       pinnedList[0].name ? `@${pinnedList[0].name}` : t('pinnedMessage'),
                     ),
-                    h('span', { className: 'gb-pinned-text' }, truncateText(pinnedList[0].text, 180)),
+                    span('gb-pinned-text', truncateText(pinnedList[0].text, 180)),
                   ),
                   pinnedList.length > 1
-                    ? h(
-                        'button',
-                        {
-                          type: 'button',
-                          className: 'gb-pinned-count',
-                          onClick: () => setPinnedOpen((value) => !value),
-                          title: t('pinnedList'),
-                        },
+                    ? button({
+                        className: 'gb-pinned-count',
+                        onClick: () => setPinnedOpen((value) => !value),
+                        title: t('pinnedList'),
+                      },
                         `+${pinnedList.length - 1}`,
                       )
                     : null,
-                  h(
-                    'button',
-                    {
-                      type: 'button',
-                      className: 'gb-pinned-clear',
-                      onClick: () => pinChatMessage(null),
-                      title: t('pinnedClearAll'),
-                      'aria-label': t('pinnedClearAll'),
-                    },
+                  button({
+                    className: 'gb-pinned-clear',
+                    onClick: () => pinChatMessage(null),
+                    title: t('pinnedClearAll'),
+                    'aria-label': t('pinnedClearAll'),
+                  },
                     '×',
                   ),
                 ),
                 pinnedOpen && pinnedList.length > 1
-                  ? h(
-                      'div',
-                      { className: 'gb-pinned-list' },
+                  ? div('gb-pinned-list',
                       pinnedList.map((entry) =>
                         h(
                           'div',
                           { key: entry.id, className: 'gb-pinned-item' },
-                          h(
-                            'button',
-                            {
-                              type: 'button',
-                              className: 'gb-pinned-item-main',
-                              onClick: () => {
-                                setPinnedOpen(false)
-                                jumpToMessage(entry.id)
-                              },
+                          button({
+                            className: 'gb-pinned-item-main',
+                            onClick: () => {
+                              setPinnedOpen(false)
+                              jumpToMessage(entry.id)
                             },
-                            h(
-                              'span',
-                              { className: 'gb-pinned-item-name' },
+                          },
+                            span('gb-pinned-item-name',
                               entry.name ? `@${entry.name}` : t('pinnedMessage'),
                             ),
-                            h('span', { className: 'gb-pinned-item-text' }, truncateText(entry.text, 120)),
+                            span('gb-pinned-item-text', truncateText(entry.text, 120)),
                           ),
-                          h(
-                            'button',
-                            {
-                              type: 'button',
-                              className: 'gb-pinned-clear',
-                              onClick: () => pinChatMessage({ id: entry.id }),
-                              title: t('unpinMessage'),
-                              'aria-label': t('unpinMessage'),
-                            },
+                          button({
+                            className: 'gb-pinned-clear',
+                            onClick: () => pinChatMessage({ id: entry.id }),
+                            title: t('unpinMessage'),
+                            'aria-label': t('unpinMessage'),
+                          },
                             '×',
                           ),
                         ),
@@ -9192,48 +7417,37 @@ window.__ModuleLoader__.load({
                   : null,
               )
             : null,
-          h(
-            'div',
-            { className: 'gb-chat-view' },
+          div('gb-chat-view',
             toast ? h(Toast, { message: toast, onClose: () => setToast(null), t }) : null,
             h(
               'div',
               { className: 'gb-chat-scroll', ref: scrollRef },
-              h(
-                'div',
-                { className: `gb-chat-inner${empty ? ' is-empty' : ''}` },
+              div(`gb-chat-inner${empty ? ' is-empty' : ''}`,
                 channel && (historyHasMore || olderItems.length > 0)
-                  ? h(
-                      'div',
-                      { className: 'gb-history-load' },
+                  ? div('gb-history-load',
                       historyHasMore
-                        ? h(
-                            'button',
-                            {
-                              type: 'button',
-                              className: 'gb-small-btn',
-                              disabled: historyBusy,
-                              onClick: loadEarlier,
-                            },
-                            historyBusy ? h(Spinner, { size: 11 }) : h(Icon, { name: 'arrowUp', size: 12 }),
+                        ? button({
+                            className: 'gb-small-btn',
+                            disabled: historyBusy,
+                            onClick: loadEarlier,
+                          },
+                            historyBusy ? h(Spinner, { size: 11 }) : renderIcon('arrowUp', 12),
                             t('loadEarlier'),
                           )
-                        : h('span', { className: 'gb-history-end' }, t('noMoreHistory')),
+                        : span('gb-history-end', t('noMoreHistory')),
                     )
                   : null,
                 empty ? h(Welcome, {
                   t, theme, desktop: Boolean(snap.desktop), onCreateTeam: addSpecialist,
                   showTeamCta: (snap.bots || []).length <= 1,
-                  onChoose: (prompt) => insertDraft((text) => text.trim() ? text.trimEnd() + '\n' + prompt : prompt),
+                  onChoose: chooseStarter,
                 }) : content,
-                !empty && running ? h('div', { className: 'gb-chat-spacer' }) : null,
+                !empty && running ? div('gb-chat-spacer') : null,
               ),
             ),
             !stick
-              ? h(
-                  'button',
-                  { type: 'button', className: 'gb-jump', onClick: jumpToLatest },
-                  h(Icon, { name: 'arrowDown', size: 14 }),
+              ? button({ className: 'gb-jump', onClick: jumpToLatest },
+                  renderIcon('arrowDown', 14),
                   t('scrollBottom'),
                 )
               : null,
@@ -9263,10 +7477,8 @@ window.__ModuleLoader__.load({
             submitting: answerBusy,
           }),
           channel
-            ? h(
-                'div',
-                { className: 'gb-mention-row' },
-                h('span', { className: 'gb-mention-label' }, t('atMember')),
+            ? div('gb-mention-row',
+                span('gb-mention-label', t('atMember')),
                 (channel.members || []).map((member) =>
                   h(
                     'button',
@@ -9280,32 +7492,28 @@ window.__ModuleLoader__.load({
                     member.name,
                   ),
                 ),
-                h(
-                  'button',
-                  { type: 'button', className: 'gb-mention is-all', onClick: () => insertMention(t('groupMentionAll')) },
+                button({ className: 'gb-mention is-all', onClick: () => insertMention(t('groupMentionAll')) },
                   `@${t('groupMentionAll')}`,
                 ),
-                h('span', { className: 'gb-mention-hint' }, t('groupHint')),
+                span('gb-mention-hint', t('groupHint')),
               )
             : null,
           failed
             ? h(
                 'div',
                 { className: 'gb-stall-banner', role: 'alert' },
-                h(Icon, { name: 'alert', size: 14 }),
+                renderIcon('alert', 14),
                 h('span', { style: { overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' } },
                   `${t('sendFailed')} · ${failed}`),
-                h('button', {
-                  type: 'button',
+                button({
                   className: 'gb-small-btn',
                   onClick: async () => showToast(await copyText(failed) ? t('copied') : t('copyFailed')),
                 }, t('copy')),
-                h('button', {
-                  type: 'button',
+                button({
                   className: 'gb-icon-btn',
                   'aria-label': t('close'),
                   onClick: () => editDraft({ failed: null }),
-                }, h(Icon, { name: 'close', size: 13 })),
+                }, renderIcon('close', 13)),
               )
             : null,
           h(Composer, {
@@ -9348,8 +7556,7 @@ window.__ModuleLoader__.load({
           }),
         ),
         rightOpen
-          ? h('button', {
-              type: 'button',
+          ? button({
               className: 'gb-deck-backdrop',
               'aria-label': t('close'),
               onClick: () => setRightOpen(false),
@@ -9427,10 +7634,8 @@ window.__ModuleLoader__.load({
               h(
                 'div',
                 { className: 'gb-search-panel', onClick: (event) => event.stopPropagation() },
-                h(
-                  'div',
-                  { className: 'gb-search-head' },
-                  h(Icon, { name: 'search', size: 14 }),
+                div('gb-search-head',
+                  renderIcon('search', 14),
                   h('input', {
                     autoFocus: true,
                     value: searchQuery,
@@ -9440,51 +7645,38 @@ window.__ModuleLoader__.load({
                       if (event.key === 'Escape') setSearchOpen(false)
                     },
                   }),
-                  h(
-                    'div',
-                    { className: 'gb-search-scope' },
-                    h(
-                      'button',
-                      {
-                        type: 'button',
-                        className: `gb-search-scope-btn${searchScope === 'thread' ? ' is-active' : ''}`,
-                        onClick: () => setSearchScope('thread'),
-                      },
+                  div('gb-search-scope',
+                    button({
+                      className: `gb-search-scope-btn${searchScope === 'thread' ? ' is-active' : ''}`,
+                      onClick: () => setSearchScope('thread'),
+                    },
                       t('searchScopeThread'),
                     ),
-                    h(
-                      'button',
-                      {
-                        type: 'button',
-                        className: `gb-search-scope-btn${searchScope === 'all' ? ' is-active' : ''}`,
-                        onClick: () => setSearchScope('all'),
-                      },
+                    button({
+                      className: `gb-search-scope-btn${searchScope === 'all' ? ' is-active' : ''}`,
+                      onClick: () => setSearchScope('all'),
+                    },
                       t('searchScopeAll'),
                     ),
                   ),
-                  h(
-                    'button',
-                    {
-                      type: 'button',
-                      className: 'gb-search-close',
-                      onClick: () => setSearchOpen(false),
-                      'aria-label': t('close'),
-                    },
+                  button({
+                    className: 'gb-search-close',
+                    onClick: () => setSearchOpen(false),
+                    'aria-label': t('close'),
+                  },
                     '×',
                   ),
                 ),
-                h(
-                  'div',
-                  { className: 'gb-search-results' },
+                div('gb-search-results',
                   unavailableThreads > 0 ? h('div', { className: 'gb-search-hint', role: 'status' },
                     t('searchIncomplete', { n: unavailableThreads })) : null,
                   searchBusy
-                    ? h('div', { className: 'gb-search-empty' }, h(Spinner, { size: 14 }))
+                    ? div('gb-search-empty', h(Spinner, { size: 14 }))
                     : searchError
                       ? h(
                           'div',
                           { className: 'gb-search-empty', role: 'alert' },
-                          h(Icon, { name: 'alert', size: 14 }),
+                          renderIcon('alert', 14),
                           `${t('searchFailed')}: ${searchError}`,
                           h('button', {
                             className: 'gb-small-btn', type: 'button',
@@ -9492,30 +7684,20 @@ window.__ModuleLoader__.load({
                           }, t('retry')),
                         )
                       : !searchQuery.trim()
-                      ? h(
-                          'div',
-                          { className: 'gb-command-list' },
-                          h(
-                            'div',
-                            { className: 'gb-command-head' },
-                            h(Icon, { name: 'sparkles', size: 12 }),
+                      ? div('gb-command-list',
+                          div('gb-command-head',
+                            renderIcon('sparkles', 12),
                             h('span', null, t('commandTitle')),
                             h('kbd', null, 'Ctrl K'),
                           ),
-                          quickActions.map((action) =>
-                            h(
-                              'button',
-                              {
-                                key: action.id,
-                                type: 'button',
-                                className: 'gb-command-item',
-                                onClick: action.run,
-                              },
-                              h(Icon, { name: action.icon, size: 14 }),
-                              h('span', null, action.label),
-                              action.hint ? h('kbd', null, action.hint) : null,
-                            ),
-                          ),
+                          quickActions().map(([id, icon, label, run, hint]) => button({
+                            key: id, className: 'gb-command-item',
+                            onClick: () => { setSearchOpen(false); run() },
+                          },
+                            renderIcon(icon, 14),
+                            h('span', null, t(label)),
+                            hint ? h('kbd', null, hint) : null,
+                          )),
                           h('p', { className: 'gb-search-hint' }, t('searchHint')),
                         )
                       : searchResults.length === 0
@@ -9548,19 +7730,17 @@ window.__ModuleLoader__.load({
                                 className: `gb-search-item is-${item.kind || 'message'}`,
                                 onClick: () => openSearchResult(item),
                               },
-                              h('span', { className: 'gb-search-meta' }, meta),
-                              h(
-                                'span',
-                                { className: 'gb-search-text' },
+                              span('gb-search-meta', meta),
+                              span('gb-search-text',
                                 highlightText(text, searchQuery),
                               ),
                             )
                           }),
                 ),
                 searchQuery.trim() && searchTotal > SEARCH_PAGE_SIZE
-                  ? h('div', { className: 'gb-search-pager' },
-                      h('button', {
-                        type: 'button', className: 'gb-small-btn',
+                  ? div('gb-search-pager',
+                      button({
+                        className: 'gb-small-btn',
                         disabled: searchBusy || searchOffset === 0,
                         onClick: () => setSearchOffset(Math.max(0, searchOffset - SEARCH_PAGE_SIZE)),
                       }, t('previousPage')),
@@ -9568,8 +7748,8 @@ window.__ModuleLoader__.load({
                         ? t('searchRange', {
                             start: searchOffset + 1, end: searchOffset + searchResults.length, total: searchTotal,
                           }) : ''),
-                      h('button', {
-                        type: 'button', className: 'gb-small-btn',
+                      button({
+                        className: 'gb-small-btn',
                         disabled: searchBusy || searchOffset + SEARCH_PAGE_SIZE >= searchTotal,
                         onClick: () => setSearchOffset(searchOffset + SEARCH_PAGE_SIZE),
                       }, t('nextPage')),
@@ -9585,56 +7765,41 @@ window.__ModuleLoader__.load({
               h(
                 'div',
                 { className: 'gb-search-panel', onClick: (event) => event.stopPropagation() },
-                h(
-                  'div',
-                  { className: 'gb-search-head' },
-                  h(Icon, { name: 'pin', size: 14 }),
-                  h('span', { className: 'gb-pins-title' }, t('pinsTitle')),
-                  h(
-                    'button',
-                    {
-                      type: 'button',
-                      className: 'gb-search-close',
-                      onClick: () => setPinsOpen(false),
-                      'aria-label': t('close'),
-                    },
+                div('gb-search-head',
+                  renderIcon('pin', 14),
+                  span('gb-pins-title', t('pinsTitle')),
+                  button({
+                    className: 'gb-search-close',
+                    onClick: () => setPinsOpen(false),
+                    'aria-label': t('close'),
+                  },
                     '×',
                   ),
                 ),
-                h(
-                  'div',
-                  { className: 'gb-search-results' },
+                div('gb-search-results',
                   pinsBusy
-                    ? h('div', { className: 'gb-search-empty' }, h(Spinner, { size: 14 }))
+                    ? div('gb-search-empty', h(Spinner, { size: 14 }))
                     : pinsList.length === 0
                       ? h('p', { className: 'gb-search-empty' }, t('pinsEmpty'))
                       : pinsList.map((pin) =>
                           h(
                             'div',
                             { key: `${pin.threadId}:${pin.id}`, className: 'gb-pin-row' },
-                            h(
-                              'button',
-                              {
-                                type: 'button',
-                                className: 'gb-search-item',
-                                onClick: () => openPin(pin),
-                              },
-                              h(
-                                'span',
-                                { className: 'gb-search-meta' },
+                            button({
+                              className: 'gb-search-item',
+                              onClick: () => openPin(pin),
+                            },
+                              span('gb-search-meta',
                                 `${pin.threadTitle} · ${pin.name || t('replyYou')} · ${formatClock(pin.at)}`,
                               ),
-                              h('span', { className: 'gb-search-text' }, truncateText(pin.text, 180)),
+                              span('gb-search-text', truncateText(pin.text, 180)),
                             ),
-                            h(
-                              'button',
-                              {
-                                type: 'button',
-                                className: 'gb-search-close',
-                                onClick: () => removePin(pin),
-                                title: t('pinsRemove'),
-                                'aria-label': t('pinsRemove'),
-                              },
+                            button({
+                              className: 'gb-search-close',
+                              onClick: () => removePin(pin),
+                              title: t('pinsRemove'),
+                              'aria-label': t('pinsRemove'),
+                            },
                               '×',
                             ),
                           ),
@@ -9969,7 +8134,7 @@ window.__ModuleLoader__.load({
 .gb-compose-quote p { margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--gb-faint); font-size: 12px; }
 .gb-compose-quote-clear { position: absolute; top: 3px; right: 4px; width: 18px; height: 18px; border: 0; border-radius: 5px; background: transparent; color: var(--gb-faint); font-size: 12px; }
 .gb-compose-quote-clear:hover { background: color-mix(in srgb, var(--gb-error) 14%, transparent); color: var(--gb-error); }
-.gb-message-flash, .is-flash { animation: gb-flash 1.4s ease; }
+.is-flash { animation: gb-flash 1.4s ease; }
 @keyframes gb-flash { 0% { background: color-mix(in srgb, var(--gb-signal) 16%, transparent); } 100% { background: transparent; } }
 .gb-meeting-minutes { margin-top: 10px; padding: 8px; border: 1px solid var(--gb-line); border-radius: 8px; }
 .gb-meeting-minutes-head { display: flex; justify-content: space-between; margin-bottom: 4px; color: var(--gb-muted); font-size: 12px; }
@@ -10074,12 +8239,6 @@ window.__ModuleLoader__.load({
 .gb-message-tools .gb-ghost-btn { height: 32px; }
 .gb-ghost-btn { display: inline-flex; align-items: center; gap: 5px; height: 25px; padding: 0 7px; border: 0; border-radius: 5px; background: transparent; color: var(--gb-faint); font-size: 12px; }
 .gb-ghost-btn:hover { color: var(--gb-text); background: var(--gb-panel-2); }
-.gb-reasoning { margin: 0 0 10px; }
-.gb-reasoning-toggle { display: flex; align-items: center; gap: 5px; padding: 3px 7px 3px 4px; border: 1px solid var(--gb-line); border-radius: 5px; background: transparent; color: var(--gb-faint); font-size: 12px; }
-.gb-reasoning-toggle:hover { color: var(--gb-muted); border-color: var(--gb-line-strong); }
-.gb-reasoning-count { opacity: .55; font-family: "Cascadia Code", Consolas, monospace; font-size: 11.5px; }
-.gb-reasoning-body { margin-top: 7px; padding: 10px 12px; border-left: 2px solid var(--gb-line-strong); color: var(--gb-muted); font-size: 13px; line-height: 1.65; white-space: pre-wrap; max-height: 240px; overflow-y: auto; }
-.gb-reasoning-body p { margin: 0 0 5px; }
 .gb-thought { margin: 0 0 16px 38px; border: 1px solid var(--gb-line); border-radius: 10px; overflow: hidden; background: color-mix(in srgb, var(--gb-panel) 58%, transparent); animation: gb-fade .3s ease both; }
 .gb-thought.is-streaming { border-color: color-mix(in srgb, var(--gb-signal) 32%, var(--gb-line)); }
 .gb-thought-head { display: flex; align-items: center; gap: 7px; padding: 8px 10px; }
@@ -10113,7 +8272,6 @@ window.__ModuleLoader__.load({
 .gb-act-icon.is-stopped { color: var(--gb-warn); }
 .gb-act-main { display: flex; align-items: baseline; gap: 7px; flex: 1; min-width: 0; }
 .gb-act-label { flex: none; font-size: 12.5px; color: var(--gb-text); }
-.gb-act-target { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: "Cascadia Code", Consolas, monospace; font-size: 12px; color: var(--gb-faint); }
 .gb-act-duration { font-family: "Cascadia Code", Consolas, monospace; font-size: 11.5px; color: var(--gb-faint); }
 .gb-act-detail { padding: 2px 11px 11px 35px; animation: gb-fade .2s ease both; }
 .gb-act-section { margin-top: 7px; }
@@ -10814,7 +8972,7 @@ window.__ModuleLoader__.load({
               stack: String(error?.stack || '').slice(0, 4000),
               componentStack: String(info?.componentStack || '').slice(0, 4000),
               at: Date.now(),
-              version: '6.37.0',
+              version: '6.38.0',
             }
             try {
               localStorage.setItem('dsh-bot-last-error', JSON.stringify(payload))
@@ -10835,7 +8993,7 @@ window.__ModuleLoader__.load({
                 message: String(error?.message || error || ''),
                 stack: String(error?.stack || ''),
                 at: new Date().toISOString(),
-                version: '6.37.0',
+                version: '6.38.0',
               },
               null,
               2,
@@ -10903,22 +9061,16 @@ window.__ModuleLoader__.load({
                 h(
                   'div',
                   { style: { display: 'flex', gap: 8, marginTop: 14 } },
-                  h(
-                    'button',
-                    {
-                      type: 'button',
-                      onClick: this.retry,
-                      style: { padding: '8px 14px', border: 0, borderRadius: 8, background: '#b2bdff', color: '#14182b', fontWeight: 700, cursor: 'pointer' },
-                    },
+                  button({
+                    onClick: this.retry,
+                    style: { padding: '8px 14px', border: 0, borderRadius: 8, background: '#b2bdff', color: '#14182b', fontWeight: 700, cursor: 'pointer' },
+                  },
                     '重试渲染',
                   ),
-                  h(
-                    'button',
-                    {
-                      type: 'button',
-                      onClick: this.copy,
-                      style: { padding: '8px 14px', border: '1px solid #414652', borderRadius: 8, background: 'transparent', color: '#f4f5fc', cursor: 'pointer' },
-                    },
+                  button({
+                    onClick: this.copy,
+                    style: { padding: '8px 14px', border: '1px solid #414652', borderRadius: 8, background: 'transparent', color: '#f4f5fc', cursor: 'pointer' },
+                  },
                     this.state.copied ? '已复制' : '复制诊断',
                   ),
                 ),

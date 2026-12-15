@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url'
 import { DesktopSession, desktopChecks, desktopInfo, desktopMethod, desktopModes, desktopPrompt, hasDesktopHost, hasHostSkill, normalizeDesktop, observeConsent, registerDesktopSkill } from './scripts/computer-use.mjs'
 
 const PACKAGE_NAME = '@local/dsh-bot'
-const VERSION = '6.37.0'
+const VERSION = '6.38.0'
 const API_PREFIX = '/dsh-bot/api'
 const STATE_VERSION = 2
 const DEFAULT_BOT_ID = 'bot-default'
@@ -142,6 +142,15 @@ function normalizeDifficulty(value) {
 
 function effortForDifficulty(value) {
   return normalizeDifficulty(value) === 'hard' ? 'max' : 'high'
+}
+
+function userMessage(text) {
+  return {
+    id: crypto.randomUUID(),
+    role: 'user',
+    content: [{ type: 'text', text }],
+    source: { kind: 'user' },
+  }
 }
 
 function newSessionId() {
@@ -379,8 +388,11 @@ export function apply(ctx) {
   const live = new Map()
   const desktopLease = { owner: null, epoch: 0 }
   const historyCache = new WeakMap()
+  const searchCache = new WeakMap()
+  let searchPage = null
   const opening = new Map()
   const failures = new Map()
+  const groupMessageIndexes = new WeakMap()
 
   let selection = null
   try {
@@ -548,9 +560,10 @@ export function apply(ctx) {
           return !thread.channelId
         })
 
+      const threadIds = new Set(threads.map((thread) => thread.id))
       const routines = []
       for (const item of Array.isArray(raw.routines) ? raw.routines : []) {
-        const routine = normalizeRoutine(item, botIds, new Set(threads.map((thread) => thread.id)))
+        const routine = normalizeRoutine(item, botIds, threadIds)
         if (!routine) continue
         routines.push(routine)
         if (routines.length >= MAX_ROUTINES) break
@@ -566,7 +579,7 @@ export function apply(ctx) {
 
       const runs = []
       for (const item of Array.isArray(raw.runs) ? raw.runs : []) {
-        const run = normalizeRun(item, botIds, new Set(threads.map((thread) => thread.id)))
+        const run = normalizeRun(item, botIds, threadIds)
         if (!run) continue
         runs.push(run)
         if (runs.length >= MAX_RUNS) break
@@ -1333,21 +1346,26 @@ export function apply(ctx) {
 
   function qualityForBot(botId) {
     const threadIds = new Set(state.threads.map((thread) => thread.id))
-    const runs = state.runs.filter((run) => run.botId === botId && threadIds.has(run.threadId))
-    const finished = runs.filter((run) => run.status !== 'running')
-    const success = finished.filter((run) => run.status === 'success').length
-    const failed = finished.length - success
-    const verified = finished.filter((run) => run.verification?.status === 'passed').length
-    const needsReview = finished.filter((run) => run.verification?.status === 'needs_review').length
+    return runQuality((run) => run.botId === botId && threadIds.has(run.threadId))
+  }
+
+  function runQuality(include) {
+    let total = 0, success = 0, verified = 0, needsReview = 0
+    const recent = []
+    for (const run of state.runs) {
+      if (!include(run)) continue
+      if (recent.length < 5) recent.push(publicQualityRun(run))
+      if (run.status === 'running') continue
+      total++
+      if (run.status === 'success') success++
+      if (run.verification?.status === 'passed') verified++
+      if (run.verification?.status === 'needs_review') needsReview++
+    }
     return {
-      total: finished.length,
-      success,
-      failed,
-      verified,
-      needsReview,
-      rate: finished.length === 0 ? null : Math.round((success / finished.length) * 100),
-      verifiedRate: finished.length === 0 ? null : Math.round((verified / finished.length) * 100),
-      recent: runs.slice(0, 5).map(publicQualityRun),
+      total, success, failed: total - success, verified, needsReview,
+      rate: total ? Math.round((success / total) * 100) : null,
+      verifiedRate: total ? Math.round((verified / total) * 100) : null,
+      recent,
     }
   }
 
@@ -1905,12 +1923,7 @@ export function apply(ctx) {
       }
       const liveRec = await ensureAgent(thread)
       thread.checkpoint = null
-      const message = {
-        id: crypto.randomUUID(),
-        role: 'user',
-        content: [{ type: 'text', text: `重新执行以下任务（QQ 远程指令）：\n${run.prompt}` }],
-        source: { kind: 'user' },
-      }
+      const message = userMessage(`重新执行以下任务（QQ 远程指令）：\n${run.prompt}`)
       if (liveRec.agent.status === 'running') liveRec.agent.steer(message)
       else liveRec.agent.followup(message)
       sendQQNotification('DSH 远程控制', `已重试：${thread.title || thread.id}`)
@@ -2319,12 +2332,7 @@ export function apply(ctx) {
           }
         },
       })
-      const message = {
-        id: crypto.randomUUID(),
-        role: 'user',
-        content: [{ type: 'text', text: prompt }],
-        source: { kind: 'user' },
-      }
+      const message = userMessage(prompt)
       if (handle.agent.status === 'running') handle.agent.steer(message)
       else handle.agent.followup(message)
       const deadline = now() + 45_000
@@ -2509,12 +2517,7 @@ export function apply(ctx) {
         const text = `【看门狗】已经 ${Math.round(idle / 60_000)} 分钟没有新动作。检查后台 job/卡住的命令；能换路就换路；不要停在等待。`
         pushNotice(rec, `看门狗：${Math.round(idle / 60_000)} 分钟没有新动作，已提醒换路`, 'warn', rec.transcript.lastSeq || 0, stamp)
         try {
-          rec.agent.steer({
-            id: crypto.randomUUID(),
-            role: 'user',
-            content: [{ type: 'text', text }],
-            source: { kind: 'user' },
-          })
+          rec.agent.steer(userMessage(text))
         } catch {
           /* agent may be between steps */
         }
@@ -2560,12 +2563,7 @@ export function apply(ctx) {
             '结果：（超过 2 小时没有回执，已标记失败）',
             '请向用户汇报，并决定是否重派。',
           ].join('\n')
-          const message = {
-            id: crypto.randomUUID(),
-            role: 'user',
-            content: [{ type: 'text', text }],
-            source: { kind: 'user' },
-          }
+          const message = userMessage(text)
           if (rec.agent.status === 'running') rec.agent.steer(message)
           else rec.agent.followup(message)
           assignment.reported = true
@@ -2745,12 +2743,7 @@ export function apply(ctx) {
       : ''
     const text = `使用已保存技能「${skill.title}」执行：\n${skill.prompt}${paramsText}${workflowText}\n\n先确认当前环境，再执行；完成后给出验收结果。`
     const rec = await ensureAgent(thread)
-    const message = {
-      id: crypto.randomUUID(),
-      role: 'user',
-      content: [{ type: 'text', text }],
-      source: { kind: 'user' },
-    }
+    const message = userMessage(text)
     if (rec.agent.status === 'running') rec.agent.steer(message)
     else rec.agent.followup(message)
     skill.uses += 1
@@ -2986,12 +2979,7 @@ export function apply(ctx) {
           '',
           '规则：只写你确认做过的；没有记录就写“最近没有任务”，再写 1 条你负责领域的待办。不要调用工具，不要替别人总结。',
         ].join('\n')
-        const message = {
-          id: crypto.randomUUID(),
-          role: 'user',
-          content: [{ type: 'text', text: prompt }],
-          source: { kind: 'user' },
-        }
+        const message = userMessage(prompt)
         if (rec.agent.status === 'running') rec.agent.steer(message)
         else rec.agent.followup(message)
         const sentAt = now()
@@ -3017,12 +3005,7 @@ export function apply(ctx) {
         '请输出 5 条以内的晨会纪要：1) 昨天各自做了什么；2) 风险/阻塞；3) 今天优先级；4) 需要用户拍板的事。',
         '不要编造；没有就写“无”。不要调用工具。',
       ].join('\n')
-      const message = {
-        id: crypto.randomUUID(),
-        role: 'user',
-        content: [{ type: 'text', text: prompt }],
-        source: { kind: 'user' },
-      }
+      const message = userMessage(prompt)
       if (bossRec.agent.status === 'running') bossRec.agent.steer(message)
       else bossRec.agent.followup(message)
       const bossSentAt = now()
@@ -3287,20 +3270,27 @@ export function apply(ctx) {
     })
   }
 
+  function assignedThreads() {
+    const busy = new Set()
+    for (const item of state.assignments) {
+      if (item.status !== 'running') continue
+      busy.add(item.fromThreadId)
+      busy.add(item.toThreadId)
+    }
+    return busy
+  }
+
   function groupMemberView(group) {
     const children = memberThreadsOf(group)
     const childIds = new Set(children.map((thread) => thread.id))
+    const assigned = assignedThreads()
+    const running = new Set()
+    for (const run of state.runs) {
+      if (run.status === 'running' && childIds.has(run.threadId)) running.add(run.botId)
+    }
     return groupMembers(group).map((bot) => {
       const child = children.find((thread) => thread.botId === bot.id)
       const rec = child ? live.get(child.id) : null
-      const persistingRun = state.runs.some(
-        (run) => childIds.has(run.threadId) && run.botId === bot.id && run.status === 'running',
-      )
-      const persistingAssignment = child && state.assignments.some(
-        (assignment) =>
-          assignment.status === 'running' &&
-          (child.id === assignment.toThreadId || child.id === assignment.fromThreadId),
-      )
       return {
         id: bot.id,
         name: bot.name,
@@ -3308,7 +3298,7 @@ export function apply(ctx) {
         tagline: bot.tagline,
         model: bot.model || selection?.model || null,
         modelLabel: prettyModel(bot.model || selection?.model),
-        running: (rec ? rec.agent.status === 'running' : false) || persistingRun || persistingAssignment,
+        running: rec?.agent.status === 'running' || running.has(bot.id) || (child && assigned.has(child.id)),
         live: Boolean(rec),
         error: child?.error || null,
         privilege: bot.privilege || 'standard',
@@ -3333,13 +3323,21 @@ export function apply(ctx) {
     }
   }
 
+  function groupMessage(group, id) {
+    let byId = groupMessageIndexes.get(group.messages)
+    if (!byId) {
+      byId = new Map()
+      for (const item of group.messages) if (!byId.has(item.id)) byId.set(item.id, item)
+      groupMessageIndexes.set(group.messages, byId)
+    }
+    return byId.get(id)
+  }
+
   function publicGroupMessage(message, group) {
     const bot = message.botId ? state.bots.find((item) => item.id === message.botId) : null
     let quote = null
     if (message.replyTo && group) {
-      const referenced = (Array.isArray(group.messages) ? group.messages : []).find(
-        (item) => item.id === message.replyTo,
-      )
+      const referenced = groupMessage(group, message.replyTo)
       if (referenced) {
         const referencedBot = referenced.botId
           ? state.bots.find((item) => item.id === referenced.botId)
@@ -3351,25 +3349,14 @@ export function apply(ctx) {
         }
       }
     }
-    if (bot) {
-      return {
-        kind: 'assistant',
-        id: message.id,
-        seq: `group-${message.id}`,
-        time: message.time,
-        text: truncate(message.text, 32_000),
-        botId: bot.id,
-        speaker: { id: bot.id, name: bot.name, emoji: bot.emoji },
-        quote,
-      }
-    }
     return {
-      kind: 'user',
+      kind: bot ? 'assistant' : 'user',
       id: message.id,
       seq: `group-${message.id}`,
       time: message.time,
       text: truncate(message.text, 32_000),
-      botId: null,
+      botId: bot?.id || null,
+      ...(bot && { speaker: { id: bot.id, name: bot.name, emoji: bot.emoji } }),
       quote,
     }
   }
@@ -3389,21 +3376,12 @@ export function apply(ctx) {
     return null
   }
 
-  function appendGroupMessage(group, { text, botId = null, time = now(), preserveTime = false, replyTo = null }) {
+  function appendGroupMessage(group, { text, botId = null, time = now(), replyTo = null }) {
     const value = textValue(text, 32_000)
     if (!value) return null
-    group.messages = Array.isArray(group.messages) ? group.messages : []
-    const stamp = preserveTime ? Number(time) || now() : Math.max(Number(time) || now(), nextGroupStamp(group))
-    const message = {
-      id: crypto.randomUUID(),
-      time: stamp,
-      text: value,
-      botId: botId || null,
-      replyTo: replyTo || null,
-    }
-    group.messages.push(message)
-    if (preserveTime) group.messages.sort((a, b) => a.time - b.time)
-    if (group.messages.length > MAX_GROUP_MESSAGES) group.messages.splice(0, group.messages.length - MAX_GROUP_MESSAGES)
+    const stamp = Math.max(Number(time) || now(), nextGroupStamp(group))
+    const message = { id: crypto.randomUUID(), time: stamp, text: value, botId: botId || null, replyTo: replyTo || null }
+    group.messages = (group.messages || []).concat(message).slice(-MAX_GROUP_MESSAGES)
     group.updatedAt = Math.max(group.updatedAt || 0, stamp)
     saveStateSoon()
     return message
@@ -3556,9 +3534,7 @@ export function apply(ctx) {
         relay = true
       }
     }
-    const quoted = replyTo
-      ? (Array.isArray(group.messages) ? group.messages : []).find((item) => item.id === String(replyTo))
-      : null
+    const quoted = replyTo ? groupMessage(group, String(replyTo)) : null
     const quotedBot = quoted?.botId ? members.find((bot) => bot.id === quoted.botId) : null
     if (quotedBot && !/@\S+/.test(text)) {
       targets = [quotedBot]
@@ -3571,9 +3547,7 @@ export function apply(ctx) {
     }
     const stamp = nextGroupStamp(group)
     const message = { id: crypto.randomUUID(), time: stamp, text, botId: null, replyTo: quoted?.id || null }
-    group.messages = Array.isArray(group.messages) ? group.messages : []
-    group.messages.push(message)
-    if (group.messages.length > MAX_GROUP_MESSAGES) group.messages.splice(0, group.messages.length - MAX_GROUP_MESSAGES)
+    group.messages = (group.messages || []).concat(message).slice(-MAX_GROUP_MESSAGES)
     if (!group.title || group.title === '新群聊') group.title = firstLine(text).replace(/\s+/g, ' ').slice(0, 28) || '新群聊'
     group.updatedAt = stamp
     const targeted = targets.length < members.length
@@ -3589,12 +3563,7 @@ export function apply(ctx) {
         const quotePrefix = quoted
           ? `【引用${quotedBot ? ` @${quotedBot.name}` : ''}的消息】\n${truncate(quoted.text, 800)}\n\n`
           : ''
-        const payload = {
-          id: crypto.randomUUID(),
-          role: 'user',
-          content: [{ type: 'text', text: groupPreamble(group, `${quotePrefix}${text}`, targeted, relay) }],
-          source: { kind: 'user' },
-        }
+        const payload = userMessage(groupPreamble(group, `${quotePrefix}${text}`, targeted, relay))
         if (running) rec.agent.steer(payload)
         else rec.agent.followup(payload)
         rec.pendingQuestion = null
@@ -3693,6 +3662,12 @@ export function apply(ctx) {
   }
 
   function teamRoster(excludeId) {
+    const active = new Set()
+    const running = new Set()
+    for (const rec of live.values()) {
+      active.add(rec.thread.botId)
+      if (rec.agent.status === 'running') running.add(rec.thread.botId)
+    }
     return state.bots
       .filter((bot) => bot.id !== excludeId)
       .map((bot) => ({
@@ -3705,10 +3680,8 @@ export function apply(ctx) {
         modelLabel: prettyModel(bot.model || selection?.model),
         role: bot.role === 'lead' ? 'lead' : 'member',
         autonomy: bot.autonomy || 'interactive',
-        live: [...live.values()].some((rec) => rec.thread.botId === bot.id),
-        running: [...live.values()].some(
-          (rec) => rec.thread.botId === bot.id && rec.agent.status === 'running',
-        ),
+        live: active.has(bot.id),
+        running: running.has(bot.id),
       }))
   }
 
@@ -3815,12 +3788,7 @@ export function apply(ctx) {
           dispatchItem.status = assignment.status
           dispatchItem.summary = assignment.summary
         }
-        const message = {
-          id: crypto.randomUUID(),
-          role: 'user',
-          content: [{ type: 'text', text: report }],
-          source: { kind: 'user' },
-        }
+        const message = userMessage(report)
         if (parentRec.agent.status === 'running') await parentRec.agent.steer(message)
         else await parentRec.agent.followup(message)
         parent.updatedAt = now()
@@ -3896,11 +3864,6 @@ export function apply(ctx) {
     throw new Error('未知的运行计划')
   }
 
-  function compactSchedule(schedule) {
-    if (!schedule) return null
-    return { ...schedule }
-  }
-
   function scheduleRequest(routine) {
     const request = {
       title: `例行 · ${routine.title}`.slice(0, 120),
@@ -3919,16 +3882,6 @@ export function apply(ctx) {
       request.cron = { expression: schedule.expression, time_zone: schedule.time_zone || DEFAULT_TIME_ZONE }
     }
     return request
-  }
-
-  function scheduleOf() {
-    const service = ctx.get('schedule')
-    if (!service?.create || !service?.delete) {
-      const error = new Error('DSH 调度服务不可用')
-      error.statusCode = 503
-      throw error
-    }
-    return service
   }
 
   function routineThread(routine) {
@@ -4039,12 +3992,7 @@ export function apply(ctx) {
     const thread = routineThread(routine)
     const rec = await ensureAgent(thread)
     const text = `⏰ 例程「${routine.title}」开始执行：\n${routine.prompt}`
-    const message = {
-      id: crypto.randomUUID(),
-      role: 'user',
-      content: [{ type: 'text', text }],
-      source: { kind: 'user' },
-    }
+    const message = userMessage(text)
     if (rec.agent.status === 'running') rec.agent.steer(message)
     else rec.agent.followup(message)
     routine.lastRunAt = now()
@@ -4247,8 +4195,9 @@ export function apply(ctx) {
 
   function ensureMemoryRepo(bot) {
     const dir = memoryRepoDir(bot)
-    const file = path.join(dir, 'memory.md')
-    fs.mkdirSync(dir, { recursive: true })
+    const cached = memoryRepoState.get(dir)
+    const file = cached?.file || path.join(dir, 'memory.md')
+    if (!cached || !fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true })
     if (!fs.existsSync(file)) {
       try {
         const legacy = legacyMemoryFile(bot)
@@ -4257,7 +4206,6 @@ export function apply(ctx) {
         /* migration is best-effort */
       }
     }
-    const cached = memoryRepoState.get(dir)
     if (cached) return cached
     const result = { dir, file, available: false, error: '' }
     if (!gitUsable()) {
@@ -4373,8 +4321,8 @@ export function apply(ctx) {
 
   function readMemory(bot) {
     try {
-      ensureMemoryRepo(bot)
-      return fs.readFileSync(botMemoryFile(bot), 'utf8')
+      const { file } = ensureMemoryRepo(bot)
+      return fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : ''
     } catch {
       return ''
     }
@@ -4781,14 +4729,14 @@ export function apply(ctx) {
     if (!botById(thread.botId).modelPinned) await ensureDefaultModel()
     const preset = await resolvePreset(thread)
     const setup = composeSetup(preset, thread)
+    const resume = () => {
+      const options = agentOptions(thread)
+      return ctx.agents.resume({ resumeSessionId: thread.sessionId, setup, ...(options && { agentOptions: options }) })
+    }
     let handle
     if (thread.created) {
       try {
-        handle = await ctx.agents.resume({
-          resumeSessionId: thread.sessionId,
-          setup,
-          ...(agentOptions(thread) ? { agentOptions: agentOptions(thread) } : {}),
-        })
+        handle = await resume()
       } catch (error) {
         const failure = new Error(`无法恢复这个任务会话：${messageOf(error)}`)
         failure.code = 'BOT_RESUME_FAILED'
@@ -4800,11 +4748,7 @@ export function apply(ctx) {
       } catch (error) {
         /* A previous instance may already have persisted this id. */
         try {
-          handle = await ctx.agents.resume({
-            resumeSessionId: thread.sessionId,
-            setup,
-            ...(agentOptions(thread) ? { agentOptions: agentOptions(thread) } : {}),
-          })
+          handle = await resume()
         } catch {
           throw error
         }
@@ -5139,12 +5083,7 @@ export function apply(ctx) {
               '',
               `这是群聊「${group.title || '群聊'}」里的分工。按你的职责独立完成，直接把结果发在群里；不需要回传给 ${from}，也不要再派回给他。`,
             ].join('\n')
-            const payload = {
-              id: crypto.randomUUID(),
-              role: 'user',
-              content: [{ type: 'text', text }],
-              source: { kind: 'user' },
-            }
+            const payload = userMessage(text)
             if (assignment) await sendAssignment(rec, targetRec, target, assignment, payload)
             else if (running) targetRec.agent.steer(payload)
             else targetRec.agent.followup(payload)
@@ -5241,12 +5180,7 @@ export function apply(ctx) {
                 '',
                 `这是团队分工，你只负责自己这部分。完成后直接给出结果、证据和假设；回执会自动回到 ${from.name}，不需要你转达，也不要再找别人派活。`,
               ].join('\n')
-              const message = {
-                id: crypto.randomUUID(),
-                role: 'user',
-                content: [{ type: 'text', text }],
-                source: { kind: 'user' },
-              }
+              const message = userMessage(text)
               await sendAssignment(rec, targetRec, target, assignment, message)
               rec.delegateCount = (rec.delegateCount || 0) + 1
               rec.delegateDepth = (rec.delegateDepth || 0) + 1
@@ -5533,6 +5467,21 @@ export function apply(ctx) {
     }
   }
 
+  // Immutable history arrays are replaced on group edits and on session refresh.
+  // Keep one query per array, never the raw transcript or a second copy of its text.
+  function searchHistory(items, lower) {
+    const cached = searchCache.get(items)
+    if (cached?.lower === lower) return cached.hits
+    // Refining a query cannot add new matches. The earlier hits are already in order.
+    const subset = cached && lower.includes(cached.lower) ? cached.hits : null
+    // Digits, spaces and Han characters can match directly. Preserve the original
+    // case-folded offsets when making a visible snippet, even for expanding text.
+    const literal = /^[0-9 \u3400-\u9fff]+$/.test(lower)
+    const hits = (subset || items).filter(({ text }) => (literal ? text : text.toLowerCase()).includes(lower))
+    if (!subset) hits.sort((a, b) => (b.time || 0) - (a.time || 0))
+    if (items.length <= 1000 && lower.length <= 256) searchCache.set(items, { lower, hits })
+    return hits
+  }
   function ensureStats(rec) {
     return rec.transcript.stats
   }
@@ -5961,37 +5910,26 @@ export function apply(ctx) {
   } catch {
     approvalListenerCount = 0
   }
-  offs.push(ctx.on('agent/assistant-stream', (...args) => {
-    const payload = payloadOf(args)
-    if (!payload) return
-    const rec = recForAgent(payload.agent)
-    if (rec) applyStreamFrame(rec, payload.frame)
-  }))
-  offs.push(ctx.on('agent/status', (...args) => {
-    const payload = payloadOf(args)
-    if (!payload) return
-    const rec = recForAgent(payload.agent)
-    if (rec) {
-      rec.running = payload.status === 'running'
-      rec.lastUsed = now()
-    }
-  }))
-  offs.push(ctx.on('agent/error', (...args) => {
-    const payload = payloadOf(args)
-    if (!payload) return
-    const rec = recForAgent(payload.agent)
-    if (rec) rec.lastError = { message: messageOf(payload.error), time: now() }
-  }))
-  offs.push(ctx.on('agent/disposed', (...args) => {
-    const payload = payloadOf(args)
-    if (!payload) return
-    const rec = recForAgent(payload.agent)
-    if (rec) {
-      rec.desktop.finish()
-      settleApproval(rec, 'cancelled')
-      live.delete(rec.thread.id)
-    }
-  }))
+  function onAgent(event, receive) {
+    offs.push(ctx.on(event, (...args) => {
+      const payload = payloadOf(args)
+      const rec = payload && recForAgent(payload.agent)
+      if (rec) receive(rec, payload)
+    }))
+  }
+  onAgent('agent/assistant-stream', (rec, { frame }) => applyStreamFrame(rec, frame))
+  onAgent('agent/status', (rec, { status }) => {
+    rec.running = status === 'running'
+    rec.lastUsed = now()
+  })
+  onAgent('agent/error', (rec, { error }) => {
+    rec.lastError = { message: messageOf(error), time: now() }
+  })
+  onAgent('agent/disposed', (rec) => {
+    rec.desktop.finish()
+    settleApproval(rec, 'cancelled')
+    live.delete(rec.thread.id)
+  })
   ctx.effect(() => {
     return () => {
       for (const off of offs) {
@@ -6007,25 +5945,27 @@ export function apply(ctx) {
     }
   })
 
+  function refreshTranscript(rec) {
+    try {
+      foldNew(rec)
+    } catch (error) {
+      rec.lastError = { message: messageOf(error), time: now() }
+    }
+  }
+
   /* Session events are pulled from the durable log; without a ticker a run
      only advances when the UI happens to poll that thread. Background bots
      (team members, routines) need their turn/end folded so runs close and
      assignment reports are delivered. */
   const foldTimer = setInterval(() => {
-    for (const rec of live.values()) {
-      try {
-        foldNew(rec)
-      } catch (error) {
-        rec.lastError = { message: messageOf(error), time: now() }
-      }
-    }
+    for (const rec of live.values()) refreshTranscript(rec)
   }, 1500)
   if (typeof foldTimer.unref === 'function') foldTimer.unref()
   ctx.effect(() => () => clearInterval(foldTimer))
 
   /* ── snapshots ─────────────────────────────────────────────────────── */
 
-  function threadInfo(thread, rec) {
+  function threadInfo(thread, rec, channels) {
     const running = rec ? rec.agent.status === 'running' : false
     const base = {
       id: thread.id,
@@ -6054,8 +5994,8 @@ export function apply(ctx) {
       difficulty: normalizeDifficulty(thread.difficulty),
     }
     if (isGroup(thread)) {
-      const members = groupMemberView(thread)
-      const leader = state.bots.find((bot) => bot.id === (thread.leaderId || (thread.memberIds || [])[0])) || state.bots[0]
+      const members = channels?.find((channel) => channel.id === thread.id)?.members || groupMemberView(thread)
+      const leader = botById(thread.leaderId || thread.memberIds?.[0])
       return {
         ...base,
         sessionId: '',
@@ -6081,44 +6021,45 @@ export function apply(ctx) {
     for (const run of state.runs) {
       if (!latest.has(run.threadId)) latest.set(run.threadId, run)
     }
-    const busy = new Set()
-    for (const item of state.assignments) {
-      if (item.status !== 'running') continue
-      busy.add(item.fromThreadId)
-      busy.add(item.toThreadId)
-    }
+    const busy = assignedThreads()
     const threads = state.threads.filter((thread) => thread.kind !== 'member').map((thread) => {
       const group = isGroup(thread)
-      const sources = group ? memberThreadsOf(thread) : [thread]
-      const records = sources.map((source) => live.get(source.id)).filter(Boolean)
-      const bots = group ? groupMembers(thread) : [botById(thread.botId)]
-      const runs = sources.map((source) => latest.get(source.id))
-        .filter((run) => run && run.startedAt >= (thread.resetAt || 0))
-      const last = runs.sort((a, b) => b.startedAt - a.startedAt)[0]
-      const running = Boolean((thread.meeting && state.meeting.running) || busy.has(thread.id) ||
-        sources.some((source) => busy.has(source.id)) || runs.some((run) => run.status === 'running') ||
-        records.some((rec) => rec.agent.status === 'running'))
+      const bot = group ? null : botById(thread.botId)
+      let last = null
+      let running = Boolean(thread.meeting && state.meeting.running) || busy.has(thread.id)
+      let approval = false, question = false, failed = false
+      for (const source of group ? memberThreadsOf(thread) : [thread]) {
+        const rec = live.get(source.id)
+        if (rec?.desktop.consent || rec?.pendingApproval) approval = true
+        if (rec?.pendingQuestion) question = true
+        if (source.error) failed = true
+        if (rec?.agent.status === 'running' || busy.has(source.id)) running = true
+        const run = latest.get(source.id)
+        if (!run || run.startedAt < (thread.resetAt || 0)) continue
+        if (!last || run.startedAt > last.startedAt) last = run
+        if (run.status === 'running') running = true
+      }
       let status = 'idle'
-      if (records.some((rec) => rec.desktop.consent || rec.pendingApproval)) status = 'approval'
-      else if (records.some((rec) => rec.pendingQuestion)) status = 'question'
+      if (approval) status = 'approval'
+      else if (question) status = 'question'
       else if (running) status = 'running'
       else if (!group && thread.checkpoint) status = 'resume'
-      else if (sources.some((source) => source.error) || last?.status === 'failed') status = 'failed'
+      else if (failed || last?.status === 'failed') status = 'failed'
       else if (last?.desktop && last.status === 'success' && last.verification?.status !== 'passed') status = 'review'
       else if (last) status = last.status
       return {
         id: thread.id, title: thread.title, kind: thread.kind,
         archived: thread.archived === true, running, status,
-        owners: bots.map((bot) => bot.name),
-        emoji: group ? thread.emoji : bots[0]?.emoji,
+        owners: group ? groupMembers(thread).map((member) => member.name) : [bot.name],
+        emoji: group ? thread.emoji : bot.emoji,
         updatedAt: Math.max(thread.updatedAt || 0, last?.startedAt || 0, last?.endedAt || 0),
       }
     })
     return { ok: true, version: VERSION, threads, quota: publicQuota(), ts: now() }
   }
 
-  function threadList(botId) {
-    return [...state.threads]
+  function threadList(botId, channels) {
+    return state.threads
       .filter((thread) => {
         if (thread.kind === 'member') return false
         if (thread.kind === 'group') return !botId || (thread.memberIds || []).includes(botId)
@@ -6132,7 +6073,7 @@ export function apply(ctx) {
         if (a.pinned === true && b.pinned === true) return (Number(a.order) || 0) - (Number(b.order) || 0)
         return b.updatedAt - a.updatedAt
       })
-      .map((thread) => threadInfo(thread, live.get(thread.id)))
+      .map((thread) => threadInfo(thread, live.get(thread.id), channels))
   }
 
   function routineList(botId) {
@@ -6342,6 +6283,37 @@ export function apply(ctx) {
     }
   }
 
+  function snapshotMetadata(thread, bot, rec, channels) {
+    return {
+      ok: true,
+      bot: botInfo(bot),
+      bots: state.bots.map(publicBot),
+      activeBotId: bot.id,
+      privilege: bot.privilege || 'standard',
+      privilegeError: rec?.privilegeError || null,
+      autonomy: bot.autonomy || 'interactive',
+      notify: publicNotify(),
+      meeting: publicMeeting(),
+      budget: state.budget,
+      quota: publicQuota(),
+      safety: {
+        snapshots: state.snapshots.slice(0, 3).map(publicSafetySnapshot),
+        snapshotCount: state.snapshots.length,
+        auditCount: state.audits.length,
+      },
+      thread: threadInfo(thread, rec, channels),
+      paths: scriptPaths,
+      modelReady: Boolean(agentOptions(thread)),
+      voiceAvailable: process.platform === 'win32',
+      update: publicUpdate(),
+      threads: threadList(bot.id, channels),
+      routines: routineList(bot.id),
+      activeThreadId: thread.id,
+      skills: skillsForBot(bot.id).slice(0, 40).map(publicSkill),
+      roster: teamRoster(null),
+    }
+  }
+
   function groupSnapshot(group) {
     const children = memberThreadsOf(group)
     const items = []
@@ -6377,11 +6349,7 @@ export function apply(ctx) {
     for (const child of children) {
       const rec = live.get(child.id)
       if (!rec) continue
-      try {
-        foldNew(rec)
-      } catch (error) {
-        rec.lastError = { message: messageOf(error), time: now() }
-      }
+      refreshTranscript(rec)
       const bot = botById(child.botId)
       const speaker = { id: bot.id, name: bot.name, emoji: bot.emoji }
       const stats = rec.transcript.stats
@@ -6415,43 +6383,20 @@ export function apply(ctx) {
     // Stable sorting preserves the recorded order of messages in the same millisecond.
     items.sort((left, right) => (left.time || 0) - (right.time || 0))
     streams.sort((left, right) => (right.updatedAt || 0) - (left.updatedAt || 0))
-    const leader = state.bots.find((bot) => bot.id === (group.leaderId || (group.memberIds || [])[0])) || state.bots[0]
+    const leader = botById(group.leaderId || group.memberIds?.[0])
+    const channels = state.threads.filter(isGroup).map(publicChannel)
+    const childIds = new Set(children.map((child) => child.id))
     return {
-      ok: true,
-      bot: botInfo(leader),
-      bots: state.bots.map(publicBot),
-      activeBotId: leader.id,
-      privilege: leader.privilege || 'standard',
-      privilegeError: null,
-      autonomy: leader.autonomy || 'interactive',
-      notify: publicNotify(),
-      meeting: publicMeeting(),
-      budget: state.budget,
-      quota: publicQuota(),
-      safety: {
-        snapshots: state.snapshots.slice(0, 3).map(publicSafetySnapshot),
-        snapshotCount: state.snapshots.length,
-        auditCount: state.audits.length,
-      },
-      thread: threadInfo(group, null),
-      paths: scriptPaths,
-      channel: publicChannel(group),
+      ...snapshotMetadata(group, leader, null, channels),
+      channel: channels.find((channel) => channel.id === group.id) || publicChannel(group),
       channelHistory,
-      channels: state.threads.filter((thread) => thread.kind === 'group').map(publicChannel),
-      threads: threadList(leader.id),
-      routines: routineList(leader.id),
-      activeThreadId: group.id,
-      modelReady: Boolean(agentOptions(group)),
-      voiceAvailable: process.platform === 'win32',
-      update: publicUpdate(),
+      channels,
       assignments: state.assignments
         .filter(
           (assignment) =>
             assignment.fromThreadId === group.id ||
             assignment.toThreadId === group.id ||
-            children.some(
-              (child) => child.id === assignment.fromThreadId || child.id === assignment.toThreadId,
-            ),
+            childIds.has(assignment.fromThreadId) || childIds.has(assignment.toThreadId),
         )
         .slice(0, 12)
         .map(publicAssignment),
@@ -6463,33 +6408,13 @@ export function apply(ctx) {
       approval: approvals[0] || null,
       approvals,
       checkpoint: null,
-      quality: qualityForGroup(group),
-      skills: skillsForBot(leader.id).slice(0, 40).map(publicSkill),
-      roster: teamRoster(null),
+      quality: runQuality((run) => childIds.has(run.threadId)),
       team: [],
       stats: {
         ...totals,
         elapsedMs: Math.max(0, (totals.lastAt || now()) - (totals.firstAt || group.createdAt)),
       },
       ts: now(),
-    }
-  }
-
-  function qualityForGroup(group) {
-    const threadIds = new Set(memberThreadsOf(group).map((thread) => thread.id))
-    const runs = state.runs.filter((run) => threadIds.has(run.threadId))
-    const finished = runs.filter((run) => run.status !== 'running')
-    const success = finished.filter((run) => run.status === 'success').length
-    const verified = finished.filter((run) => run.verification?.status === 'passed').length
-    return {
-      total: finished.length,
-      success,
-      failed: finished.length - success,
-      verified,
-      needsReview: finished.filter((run) => run.verification?.status === 'needs_review').length,
-      rate: finished.length === 0 ? null : Math.round((success / finished.length) * 100),
-      verifiedRate: finished.length === 0 ? null : Math.round((verified / finished.length) * 100),
-      recent: runs.slice(0, 5).map(publicQualityRun),
     }
   }
 
@@ -6508,49 +6433,19 @@ export function apply(ctx) {
   function snapshot(thread) {
     if (isGroup(thread)) return groupSnapshot(thread)
     const rec = live.get(thread.id)
-    if (rec) {
-      try {
-        foldNew(rec)
-      } catch (error) {
-        rec.lastError = { message: messageOf(error), time: now() }
-      }
-    }
+    if (rec) refreshTranscript(rec)
     const bot = botById(thread.botId)
     const running = rec ? rec.agent.status === 'running' : false
     const stats = rec ? rec.transcript.stats : null
     const items = rec ? rec.transcript.items.slice(-280).map(publicItem) : []
     const desktop = desktopSnapshot(thread, rec)
     return {
-      ok: true,
-      bot: botInfo(bot),
-      bots: state.bots.map(publicBot),
-      activeBotId: bot.id,
-      privilege: bot.privilege || 'standard',
-      privilegeError: rec?.privilegeError || null,
-      autonomy: bot.autonomy || 'interactive',
-      notify: publicNotify(),
-      meeting: publicMeeting(),
-      budget: state.budget,
-      quota: publicQuota(),
-      safety: {
-        snapshots: state.snapshots.slice(0, 3).map(publicSafetySnapshot),
-        snapshotCount: state.snapshots.length,
-        auditCount: state.audits.length,
-      },
-      thread: threadInfo(thread, rec),
+      ...snapshotMetadata(thread, bot, rec),
       desktop,
-      paths: scriptPaths,
-      modelReady: Boolean(agentOptions(thread)),
-      voiceAvailable: process.platform === 'win32',
-      update: publicUpdate(),
-      threads: threadList(bot.id),
-      routines: routineList(bot.id),
-      activeThreadId: thread.id,
       assignments: state.assignments
         .filter((assignment) => assignment.fromThreadId === thread.id || assignment.toThreadId === thread.id)
         .slice(0, 12)
         .map(publicAssignment),
-      roster: teamRoster(null),
       items,
       stream: publicStream(rec),
       question: rec?.pendingQuestion ? publicQuestion(rec.pendingQuestion) : null,
@@ -6558,7 +6453,6 @@ export function apply(ctx) {
       checkpoint: thread.checkpoint || null,
       quality: qualityForBot(bot.id),
       run: rec?.run ? publicRun(rec.run) : null,
-      skills: skillsForBot(bot.id).slice(0, 40).map(publicSkill),
       team: teamOf(rec),
       stats: stats
         ? {
@@ -6661,28 +6555,17 @@ export function apply(ctx) {
   }
 
   async function handle(req, res) {
+    const fail = (status, error) => json(res, status, { ok: false, error })
     try {
-      if (!isLocal(req)) {
-        json(res, 403, { ok: false, error: 'DSH Bot 只接受本机请求' })
-        return
-      }
+      if (!isLocal(req)) return fail(403, 'DSH Bot 只接受本机请求')
       const url = new URL(req.url || '/', 'http://127.0.0.1')
-      if (!url.pathname.startsWith(API_PREFIX)) {
-        json(res, 404, { ok: false, error: 'Not found' })
-        return
-      }
+      if (!url.pathname.startsWith(API_PREFIX)) return fail(404, 'Not found')
       const sub = url.pathname.slice(API_PREFIX.length) || '/'
+      if (!sameOrigin(req)) return fail(403, '跨站请求被拒绝')
 
       if (req.method === 'GET' && sub === '/screenshot') {
-        if (!sameOrigin(req)) {
-          json(res, 403, { ok: false, error: '跨站请求被拒绝' })
-          return
-        }
         const shot = await captureForResponse()
-        if (!shot || !shot.buf) {
-          json(res, 404, { ok: false, error: shot?.error || '屏幕预览不可用' })
-          return
-        }
+        if (!shot || !shot.buf) return fail(404, shot?.error || '屏幕预览不可用')
         res.writeHead(200, {
           'content-type': 'image/jpeg',
           'content-length': shot.buf.length,
@@ -6690,11 +6573,6 @@ export function apply(ctx) {
           'x-content-type-options': 'nosniff',
         })
         res.end(shot.buf)
-        return
-      }
-
-      if (!sameOrigin(req)) {
-        json(res, 403, { ok: false, error: '跨站请求被拒绝' })
         return
       }
 
@@ -6919,10 +6797,7 @@ export function apply(ctx) {
       if (req.method === 'GET' && sub === '/state') {
         const threadId = url.searchParams.get('thread') || state.lastThreadId
         const thread = threadId ? threadById(threadId) : null
-        if (!thread) {
-          json(res, 404, { ok: false, error: '任务不存在' })
-          return
-        }
+        if (!thread) return fail(404, '任务不存在')
         if (isGroup(thread)) {
           return json(res, 200, groupSnapshot(thread))
         }
@@ -6937,10 +6812,7 @@ export function apply(ctx) {
         return json(res, 200, snapshot(thread))
       }
 
-      if (req.method === 'POST' && req.headers['x-dsh-bot-client'] !== '1') {
-        json(res, 403, { ok: false, error: '缺少客户端标记' })
-        return
-      }
+      if (req.method === 'POST' && req.headers['x-dsh-bot-client'] !== '1') return fail(403, '缺少客户端标记')
 
       if (req.method === 'POST' && sub === '/bot/create') {
         const body = await readBody(req)
@@ -6958,10 +6830,7 @@ export function apply(ctx) {
       if (req.method === 'POST' && sub === '/bot/update') {
         const body = await readBody(req)
         const bot = state.bots.find((item) => item.id === (body.botId || body.id))
-        if (!bot) {
-          json(res, 404, { ok: false, error: 'Bot 不存在' })
-          return
-        }
+        if (!bot) return fail(404, 'Bot 不存在')
         const previousRole = bot.role
         applyBotPatch(bot, body)
         const privilege = 'privilege' in body ? applyLivePrivilege(bot) : null
@@ -6986,10 +6855,7 @@ export function apply(ctx) {
       if (req.method === 'POST' && sub === '/bot/delete') {
         const body = await readBody(req)
         const bot = state.bots.find((item) => item.id === body.botId)
-        if (!bot) {
-          json(res, 404, { ok: false, error: 'Bot 不存在' })
-          return
-        }
+        if (!bot) return fail(404, 'Bot 不存在')
         const thread = await removeBot(bot)
         return json(res, 200, await openThread(thread))
       }
@@ -6997,32 +6863,17 @@ export function apply(ctx) {
       if (req.method === 'POST' && sub === '/assignment/retry') {
         const body = await readBody(req)
         const old = state.assignments.find((item) => item.id === String(body.assignmentId || ''))
-        if (!old) {
-          json(res, 404, { ok: false, error: '派活记录不存在' })
-          return
-        }
+        if (!old) return fail(404, '派活记录不存在')
         const retry = retryState(old)
-        if (retry.busy) {
-          json(res, 409, { ok: false, error: '这条派活还在执行中' })
-          return
-        }
-        if (retry.completed) {
-          json(res, 409, { ok: false, error: '这条派活已经成功，不需要重试' })
-          return
-        }
+        if (retry.busy) return fail(409, '这条派活还在执行中')
+        if (retry.completed) return fail(409, '这条派活已经成功，不需要重试')
         const fromBot = state.bots.find((bot) => bot.id === old.fromBotId)
         const toBot = state.bots.find((bot) => bot.id === old.toBotId)
         const fromThread = threadById(old.fromThreadId)
         const toThread = threadById(old.toThreadId)
-        if (!fromBot || !toBot || !retry.available) {
-          json(res, 400, { ok: false, error: '原派活涉及的 Bot 或会话不可用，请检查是否已删除或归档' })
-          return
-        }
+        if (!fromBot || !toBot || !retry.available) return fail(400, '原派活涉及的 Bot 或会话不可用，请检查是否已删除或归档')
         const retryCount = retry.count + 1
-        if (retryCount > 3) {
-          json(res, 409, { ok: false, error: '同一个任务最多重试 3 次，请让老大重新拆任务' })
-          return
-        }
+        if (retryCount > 3) return fail(409, '同一个任务最多重试 3 次，请让老大重新拆任务')
         // Reserve the target across asynchronous opens, then publish only when both
         // live sessions are ready. Replaying old logs must not settle a fresh retry.
         let parent, rec
@@ -7032,13 +6883,13 @@ export function apply(ctx) {
           rec = await ensureAgent(toThread)
           foldNew(rec)
         } catch (error) {
-          return json(res, 502, { ok: false, error: `重派会话打不开：${messageOf(error)}` })
+          return fail(502, `重派会话打不开：${messageOf(error)}`)
         } finally {
           pendingRetries.delete(toThread.id)
         }
         if (!state.assignments.includes(old) || !retryState(old).canRetry ||
             live.get(fromThread.id) !== parent || live.get(toThread.id) !== rec) {
-          return json(res, 409, { ok: false, error: '派活状态已经变化，请刷新后再试' })
+          return fail(409, '派活状态已经变化，请刷新后再试')
         }
         const assignment = {
           id: `asg-${crypto.randomUUID()}`,
@@ -7066,12 +6917,7 @@ export function apply(ctx) {
           '',
           '这是对上次未完成任务的重新执行。按原范围完成，结果会自动回执，不需要转达。',
         ].join('\n')
-        const message = {
-          id: crypto.randomUUID(),
-          role: 'user',
-          content: [{ type: 'text', text }],
-          source: { kind: 'user' },
-        }
+        const message = userMessage(text)
         await sendAssignment(parent, rec, toBot, assignment, message)
         toThread.updatedAt = now()
         fromThread.updatedAt = now()
@@ -7088,10 +6934,7 @@ export function apply(ctx) {
       if (req.method === 'POST' && sub === '/channel/update') {
         const body = await readBody(req)
         const group = requireThread(String(body.threadId || ''))
-        if (!isGroup(group)) {
-          json(res, 400, { ok: false, error: '这个任务不是群聊' })
-          return
-        }
+        if (!isGroup(group)) return fail(400, '这个任务不是群聊')
         updateGroupRecord(group, body)
         return json(res, 200, await openThread(group))
       }
@@ -7099,10 +6942,7 @@ export function apply(ctx) {
       if (req.method === 'POST' && sub === '/channel/delete') {
         const body = await readBody(req)
         const group = requireThread(String(body.threadId || ''))
-        if (!isGroup(group)) {
-          json(res, 400, { ok: false, error: '这个任务不是群聊' })
-          return
-        }
+        if (!isGroup(group)) return fail(400, '这个任务不是群聊')
         await deleteGroupRecord(group)
         let next = state.lastThreadId ? threadById(state.lastThreadId) : null
         if (!next) next = createThreadRecord('', activeBot().id)
@@ -7145,10 +6985,7 @@ export function apply(ctx) {
 
       if (req.method === 'POST' && sub === '/meeting/run') {
         const body = await readBody(req)
-        if (state.meeting.running) {
-          json(res, 409, { ok: false, error: '晨会已经在进行中' })
-          return
-        }
+        if (state.meeting.running) return fail(409, '晨会已经在进行中')
         const force = body.force !== false
         void runMorningMeeting(force)
         return json(res, 200, { ok: true, started: true, force })
@@ -7233,7 +7070,14 @@ export function apply(ctx) {
         const messages = group ? thread.messages : await requireHistory(thread)
         const bot = botById(thread.botId)
         const title = thread.title || (group ? '群聊' : '会话')
-        const formatTime = (time) => new Date(Number(time) || now()).toLocaleString('zh-CN', { hour12: false })
+        const clock = new Intl.DateTimeFormat('zh-CN', {
+          year: 'numeric', month: 'numeric', day: 'numeric',
+          hour: 'numeric', minute: 'numeric', second: 'numeric', hour12: false,
+        })
+        const formatTime = (time) => {
+          const date = new Date(Number(time) || now())
+          return Number.isNaN(date.valueOf()) ? date.toString() : clock.format(date)
+        }
         const header = [
           `# ${title}`, '',
           group ? `- 消息数：${messages.length}` : `- Bot：${bot.name}`,
@@ -7317,67 +7161,47 @@ export function apply(ctx) {
         const targets = scopeAll
           ? state.threads.filter((thread) => thread.kind !== 'member' && thread.archived !== true)
           : [requireThread(threadIdParam)]
-        const matches = []
+        const sources = []
         const memoryMatches = []
         let unavailableThreads = 0
-        const snippet = (text, query, radius = 100) => {
-          const lowerText = String(text || '').toLowerCase()
-          const index = lowerText.indexOf(String(query || '').toLowerCase())
-          if (index < 0) return ''
-          return String(text).slice(Math.max(0, index - radius), index + String(query).length + radius).replace(/\s+/g, ' ').trim()
-        }
+        let total = 0
+        const snippet = (text, radius, at = text.toLowerCase().indexOf(lower)) =>
+          text.slice(Math.max(0, at - radius), at + query.length + radius).replace(/\s+/g, ' ').trim()
+        const titleOf = (thread) => thread.title || (isGroup(thread) ? '群聊' : '未命名会话')
         for (const thread of targets) {
-          const title = thread.title || (thread.kind === 'group' ? '群聊' : '未命名会话')
-          if (thread.kind === 'group') {
-            for (const message of Array.isArray(thread.messages) ? thread.messages : []) {
-              if (!String(message.text || '').toLowerCase().includes(lower)) continue
-              // Defer quote lookups and text copying until we know the requested page.
-              matches.push({ time: message.time, group: thread, message, threadTitle: title })
-            }
-          } else {
-            const bot = state.bots.find((item) => item.id === thread.botId)
-            let items
-            try {
-              items = await requireHistory(thread)
-            } catch (error) {
-              if (!scopeAll) throw error
-              unavailableThreads += 1
-              continue
-            }
-            for (const item of items) {
-              if (!item.text.toLowerCase().includes(lower)) continue
-              matches.push({
-                kind: item.kind,
-                id: String(item.seq),
-                seq: item.seq,
-                time: item.time,
-                text: snippet(item.text, query, 160),
-                speaker: bot ? { id: bot.id, name: bot.name, emoji: bot.emoji } : null,
-                threadId: thread.id,
-                threadTitle: title,
-                threadKind: 'task',
-              })
-            }
+          const title = titleOf(thread)
+          const bot = !isGroup(thread) && state.bots.find((item) => item.id === thread.botId)
+          let items
+          try {
+            items = isGroup(thread) ? thread.messages : await requireHistory(thread)
+          } catch (error) {
+            if (!scopeAll) throw error
+            unavailableThreads++
+            continue
           }
+          const hits = searchHistory(items, lower)
+          if (hits.length) sources.push({ thread, title, bot, hits })
+          total += hits.length
         }
-        matches.sort((left, right) => (right.time || 0) - (left.time || 0))
         if (scopeAll) {
           for (const bot of state.bots) {
             const text = readMemory(bot)
-            if (!String(text || '').toLowerCase().includes(lower)) continue
+            const at = text.toLowerCase().indexOf(lower)
+            if (at < 0) continue
             memoryMatches.push({
               kind: 'memory',
               id: `memory-${bot.id}`,
               botId: bot.id,
               botName: bot.name,
               title: `${bot.name} · ${bot.tagline || '记忆'}`,
-              snippet: snippet(text, query, 120),
+              snippet: snippet(text, 120, at),
               time: 0,
             })
           }
           for (const thread of targets) {
-            const title = thread.title || (thread.kind === 'group' ? '群聊' : '未命名会话')
-            if (!title.toLowerCase().includes(lower)) continue
+            const title = titleOf(thread)
+            const at = title.toLowerCase().indexOf(lower)
+            if (at < 0) continue
             if (memoryMatches.some((item) => item.id === `thread-${thread.id}`)) continue
             memoryMatches.push({
               kind: 'thread',
@@ -7385,29 +7209,52 @@ export function apply(ctx) {
               threadId: thread.id,
               threadTitle: title,
               title,
-              snippet: snippet(title, query, 60),
+              snippet: snippet(title, 60, at),
               time: thread.updatedAt || 0,
             })
           }
         }
-        const combined = [...memoryMatches, ...matches]
-        const results = combined.slice(offset, offset + limit).map((hit) => {
-          if (!hit.group) return hit
-          const row = publicGroupMessage(hit.message, hit.group)
-          if (compact) {
-            row.text = snippet(hit.message.text, query, 160)
+        // Stable merge: equal timestamps keep thread order, then message order.
+        // Only materialize snippets and quoted messages for the page being read.
+        const results = memoryMatches.slice(offset, offset + limit)
+        total += memoryMatches.length
+        const end = offset < total ? Math.min(total, offset + limit) : 0
+        // Resume only if every hit list is unchanged and in the same order.
+        // The prefix (memory and titles) is refreshed on every request.
+        const start = offset - memoryMatches.length
+        const resume = start > 0 && searchPage?.offset === start && searchPage.count === sources.length &&
+          sources.every(({ hits }, i) => searchPage.cursors.get(hits)?.rank === i)
+        const timeAt = (hits, cursor) => cursor < hits.length ? Number(hits[cursor].time) || 0 : -Infinity
+        for (const source of sources) {
+          source.cursor = resume ? searchPage.cursors.get(source.hits).cursor : 0
+          source.time = timeAt(source.hits, source.cursor)
+        }
+        for (let i = resume ? offset : memoryMatches.length; i < end; i++) {
+          let next = sources[0]
+          for (let k = 1; k < sources.length; k++) {
+            if (sources[k].time > next.time) next = sources[k]
+          }
+          const item = next.hits[next.cursor++]
+          next.time = timeAt(next.hits, next.cursor)
+          if (i < offset) continue
+          const { thread, title, bot } = next
+          const row = isGroup(thread) ? publicGroupMessage(item, compact ? null : thread) : {
+            kind: item.kind, id: String(item.seq), seq: item.seq, time: item.time,
+            text: snippet(item.text, 160),
+            speaker: bot ? { id: bot.id, name: bot.name, emoji: bot.emoji } : null,
+          }
+          if (compact && isGroup(thread)) {
+            row.text = snippet(item.text, 160)
             delete row.quote
           }
-          return { ...row, threadId: hit.group.id, threadTitle: hit.threadTitle, threadKind: 'group' }
-        })
-        return json(res, 200, {
-          ok: true,
-          q: query,
-          scope: scopeAll ? 'all' : 'thread',
-          unavailableThreads,
-          total: combined.length,
-          results,
-        })
+          results.push({ ...row, threadId: thread.id, threadTitle: title, threadKind: isGroup(thread) ? 'group' : 'task' })
+        }
+        if (end > memoryMatches.length && end < total) {
+          const cursors = new WeakMap()
+          sources.forEach(({ hits, cursor }, rank) => cursors.set(hits, { rank, cursor }))
+          searchPage = { offset: end - memoryMatches.length, count: sources.length, cursors }
+        }
+        return json(res, 200, { ok: true, q: query, scope: scopeAll ? 'all' : 'thread', unavailableThreads, total, results })
       }
 
       if (req.method === 'GET' && sub === '/message/context') {
@@ -7426,10 +7273,7 @@ export function apply(ctx) {
 
       if (req.method === 'GET' && sub === '/channel/messages') {
         const thread = requireThread(String(url.searchParams.get('threadId') || ''))
-        if (thread.kind !== 'group') {
-          json(res, 400, { ok: false, error: '这个任务不是群聊' })
-          return
-        }
+        if (thread.kind !== 'group') return fail(400, '这个任务不是群聊')
         const before = Number(url.searchParams.get('before')) || 0
         const beforeId = url.searchParams.get('beforeId')
         const limit = Math.min(100, Math.max(1, Math.floor(Number(url.searchParams.get('limit')) || 40)))
@@ -7437,12 +7281,13 @@ export function apply(ctx) {
         // Backfilled messages can share a timestamp. Older clients and expired
         // anchors retain the original strict time boundary.
         const anchor = beforeId ? all.findIndex((m) => m.id === beforeId && m.time === before) : -1
-        const eligible = anchor >= 0 ? all.slice(0, anchor) : before ? all.filter((m) => m.time < before) : all
-        const page = eligible.slice(-limit)
+        const boundary = anchor >= 0 ? anchor : before ? all.findIndex((m) => m.time >= before) : -1
+        const end = boundary < 0 ? all.length : boundary
+        const page = all.slice(Math.max(0, end - limit), end)
         return json(res, 200, {
           ok: true,
           messages: page.map((message) => publicGroupMessage(message, thread)),
-          hasMore: eligible.length > page.length,
+          hasMore: end > limit,
           nextBefore: page.length > 0 ? Number(page[0].time) || 0 : 0,
           nextBeforeId: page[0]?.id || '',
         })
@@ -7451,25 +7296,24 @@ export function apply(ctx) {
       if (req.method === 'POST' && sub === '/channel/backfill') {
         const body = await readBody(req)
         const group = requireThread(String(body.threadId || ''))
-        if (!isGroup(group)) {
-          json(res, 400, { ok: false, error: '这个任务不是群聊' })
-          return
-        }
+        if (!isGroup(group)) return fail(400, '这个任务不是群聊')
         const added = []
+        const members = new Set(state.bots.map((bot) => bot.id))
         for (const item of Array.isArray(body.messages) ? body.messages : []) {
-          const bot = state.bots.find((entry) => entry.id === String(item?.botId || ''))
-          if (!bot) continue
-          const message = appendGroupMessage(group, {
-            text: String(item?.text || ''),
-            botId: bot.id,
-            time: Number(item?.time) || now(),
-            preserveTime: true,
-          })
-          if (message) added.push(message.id)
+          const botId = String(item?.botId || '')
+          if (!members.has(botId)) continue
+          const text = textValue(String(item?.text || ''), 32_000)
+          if (!text) continue
+          const time = Number(item.time) || now()
+          group.updatedAt = Math.max(group.updatedAt || 0, time)
+          added.push({ id: crypto.randomUUID(), time, text, botId, replyTo: null })
         }
-        saveStateNow()
-        const retained = new Set(group.messages.map((message) => message.id))
-        return json(res, 200, { ok: true, added: added.filter((id) => retained.has(id)) })
+        if (added.length) {
+          group.messages = group.messages.concat(added).sort((a, b) => a.time - b.time).slice(-MAX_GROUP_MESSAGES)
+        }
+        if (!saveStateNow() && added.length) saveStateSoon()
+        const retained = new Set(group.messages)
+        return json(res, 200, { ok: true, added: added.filter((message) => retained.has(message)).map((message) => message.id) })
       }
 
       if (req.method === 'POST' && sub === '/routine/create') {
@@ -7487,10 +7331,7 @@ export function apply(ctx) {
       if (req.method === 'POST' && sub === '/routine/delete') {
         const body = await readBody(req)
         const routine = routineById(String(body.id || ''))
-        if (!routine) {
-          json(res, 404, { ok: false, error: '例程不存在' })
-          return
-        }
+        if (!routine) return fail(404, '例程不存在')
         await deleteRoutineRecord(routine, { keepThread: body.keepThread !== false })
         return json(res, 200, { ok: true })
       }
@@ -7498,10 +7339,7 @@ export function apply(ctx) {
       if (req.method === 'POST' && sub === '/routine/run') {
         const body = await readBody(req)
         const routine = routineById(String(body.id || ''))
-        if (!routine) {
-          json(res, 404, { ok: false, error: '例程不存在' })
-          return
-        }
+        if (!routine) return fail(404, '例程不存在')
         const result = await runRoutine(routine)
         return json(res, 200, { ok: true, ...result })
       }
@@ -7510,39 +7348,23 @@ export function apply(ctx) {
         const body = await readBody(req)
         const thread = requireThread(String(body.threadId || ''))
         const action = String(body.action || '')
-        if (!Array.isArray(thread.pinnedMessages)) {
-          thread.pinnedMessages = thread.pinnedMessage ? [thread.pinnedMessage] : []
-        }
-        if (action === 'clear' || (!body.messageId && !action)) {
-          thread.pinnedMessages = []
-          thread.pinnedMessage = null
+        const pins = thread.pinnedMessages || (thread.pinnedMessage ? [thread.pinnedMessage] : [])
+        const savePins = (pinnedMessages) => {
+          thread.pinnedMessages = pinnedMessages
+          thread.pinnedMessage = pinnedMessages[0] || null
           saveStateNow()
-          return json(res, 200, {
-            ok: true,
-            pinnedMessages: [],
-            pinnedMessage: null,
-            thread: threadInfo(thread, live.get(thread.id)),
-          })
+          return json(res, 200, { ok: true, pinnedMessages, pinnedMessage: thread.pinnedMessage,
+            thread: threadInfo(thread, live.get(thread.id)) })
         }
+        if (action === 'clear' || (!body.messageId && !action)) return savePins([])
         const messageId = String(body.messageId)
-        if (action === 'remove') {
-          thread.pinnedMessages = thread.pinnedMessages.filter((item) => item.id !== messageId)
-          thread.pinnedMessage = thread.pinnedMessages[0] || null
-          saveStateNow()
-          return json(res, 200, {
-            ok: true,
-            pinnedMessages: thread.pinnedMessages,
-            pinnedMessage: thread.pinnedMessage,
-            thread: threadInfo(thread, live.get(thread.id)),
-          })
-        }
+        const without = () => pins.filter((item) => item.id !== messageId)
+        if (action === 'remove') return savePins(without())
         let text = textValue(body.text, 2_000)
         let name = textValue(body.name, 80)
         let role = textValue(body.role, 20)
         if (thread.kind === 'group') {
-          const message = (Array.isArray(thread.messages) ? thread.messages : []).find(
-            (item) => item.id === messageId,
-          )
+          const message = groupMessage(thread, messageId)
           if (message) {
             text = message.text
             const bot = message.botId ? state.bots.find((item) => item.id === message.botId) : null
@@ -7555,10 +7377,7 @@ export function apply(ctx) {
           role = item?.kind || ''
           name = role === 'assistant' ? botById(thread.botId).name : ''
         }
-        if (!text) {
-          json(res, 400, { ok: false, error: '找不到这条消息' })
-          return
-        }
+        if (!text) return fail(400, '找不到这条消息')
         const pinned = {
           id: messageId,
           text: truncate(text, 600),
@@ -7566,32 +7385,24 @@ export function apply(ctx) {
           role,
           at: Number(body.time) || now(),
         }
-        thread.pinnedMessages = [pinned, ...thread.pinnedMessages.filter((item) => item.id !== messageId)].slice(0, 10)
-        thread.pinnedMessage = thread.pinnedMessages[0] || null
-        saveStateNow()
-        return json(res, 200, {
-          ok: true,
-          pinnedMessages: thread.pinnedMessages,
-          pinnedMessage: thread.pinnedMessage,
-          thread: threadInfo(thread, live.get(thread.id)),
-        })
+        return savePins([pinned, ...without()].slice(0, 10))
       }
 
       if (req.method === 'POST' && sub === '/desktop/mode') {
         const body = await readBody(req)
         const thread = requireThread(body.threadId)
         if (isGroup(thread) || !desktopModes.includes(body.mode)) {
-          return json(res, 400, { ok: false, error: '请选择单个任务和有效的桌面模式' })
+          return fail(400, '请选择单个任务和有效的桌面模式')
         }
         const rec = live.get(thread.id)
         if (rec?.agent.status === 'running' || rec?.run || rec?.desktop.inflight.size || rec?.desktop.consent || rec?.pendingApproval || opening.has(thread.id)) {
-          return json(res, 409, { ok: false, error: '先停止或结束当前任务，再切换桌面模式' })
+          return fail(409, '先停止或结束当前任务，再切换桌面模式')
         }
         const previous = thread.desktopMode
         thread.desktopMode = body.mode
         if (!saveStateNow()) {
           thread.desktopMode = previous
-          return json(res, 500, { ok: false, error: '无法保存桌面模式，仍使用上一次设置' })
+          return fail(500, '无法保存桌面模式，仍使用上一次设置')
         }
         return json(res, 200, { ok: true, mode: body.mode })
       }
@@ -7668,10 +7479,7 @@ export function apply(ctx) {
       if (req.method === 'POST' && sub === '/new') {
         const body = await readBody(req)
         const bot = body.botId ? state.bots.find((item) => item.id === body.botId) : activeBot()
-        if (!bot) {
-          json(res, 404, { ok: false, error: 'Bot 不存在' })
-          return
-        }
+        if (!bot) return fail(404, 'Bot 不存在')
         state.activeBotId = bot.id
         const thread = createThreadRecord('', bot.id)
         saveStateSoon()
@@ -7683,14 +7491,8 @@ export function apply(ctx) {
         const thread = requireThread(body.threadId)
         const text = String(body.text || '').trim()
         const difficulty = normalizeDifficulty(body.difficulty)
-        if (!text) {
-          json(res, 400, { ok: false, error: '消息不能为空' })
-          return
-        }
-        if (text.length > 24_000) {
-          json(res, 400, { ok: false, error: '消息太长' })
-          return
-        }
+        if (!text) return fail(400, '消息不能为空')
+        if (text.length > 24_000) return fail(400, '消息太长')
         thread.difficulty = difficulty
         thread.reasoningEffort = effortForDifficulty(difficulty)
         await ensureDefaultModel()
@@ -7706,7 +7508,7 @@ export function apply(ctx) {
             const result = await sendToGroup(thread, text, body.replyTo, difficulty)
             json(res, 200, result)
           } catch (error) {
-            json(res, error?.statusCode || 500, { ok: false, error: messageOf(error) })
+            fail(error?.statusCode || 500, messageOf(error))
           }
           return
         }
@@ -7725,12 +7527,7 @@ export function apply(ctx) {
         rec.autoContinueCount = 0
         rec.autoContinueScheduled = false
         thread.checkpoint = null
-        const message = {
-          id: crypto.randomUUID(),
-          role: 'user',
-          content: [{ type: 'text', text }],
-          source: { kind: 'user' },
-        }
+        const message = userMessage(text)
         if (running) rec.agent.steer(message)
         else rec.agent.followup(message)
         if (!thread.title) thread.title = firstLine(text).replace(/\s+/g, ' ').slice(0, 28) || '新任务'
@@ -7760,10 +7557,7 @@ export function apply(ctx) {
         const body = await readBody(req)
         const thread = requireThread(body.threadId)
         const checkpoint = thread.checkpoint
-        if (!checkpoint) {
-          json(res, 409, { ok: false, error: '这个任务没有可恢复的检查点' })
-          return
-        }
+        if (!checkpoint) return fail(409, '这个任务没有可恢复的检查点')
         const rec = await ensureAgent(thread)
         rec.autoContinueCount = 0
         rec.autoContinueScheduled = false
@@ -7780,12 +7574,7 @@ export function apply(ctx) {
           '请从断点继续，不要从头重新分析；先检查当前状态和已完成部分，再继续完成剩余工作，最后给出验收结果。',
         ].filter(Boolean).join('\n')
         thread.checkpoint = null
-        const message = {
-          id: crypto.randomUUID(),
-          role: 'user',
-          content: [{ type: 'text', text }],
-          source: { kind: 'user' },
-        }
+        const message = userMessage(text)
         if (rec.agent.status === 'running') rec.agent.steer(message)
         else rec.agent.followup(message)
         thread.updatedAt = now()
@@ -7798,21 +7587,13 @@ export function apply(ctx) {
         const body = await readBody(req)
         const thread = requireThread(body.threadId)
         const run = state.runs.find((item) => item.threadId === thread.id)
-        if (!run?.prompt) {
-          json(res, 409, { ok: false, error: '没有可重试的任务' })
-          return
-        }
+        if (!run?.prompt) return fail(409, '没有可重试的任务')
         const rec = await ensureAgent(thread)
         rec.autoContinueCount = 0
         rec.autoContinueScheduled = false
         const text = `重新执行以下任务。先检查上一次的失败原因，不要重复同样的错误：\n${run.prompt}`
         thread.checkpoint = null
-        const message = {
-          id: crypto.randomUUID(),
-          role: 'user',
-          content: [{ type: 'text', text }],
-          source: { kind: 'user' },
-        }
+        const message = userMessage(text)
         if (rec.agent.status === 'running') rec.agent.steer(message)
         else rec.agent.followup(message)
         thread.updatedAt = now()
@@ -7848,7 +7629,7 @@ export function apply(ctx) {
           const result = restoreSnapshot(String(body.id || ''))
           json(res, 200, { ok: true, ...result, safety: { snapshots: state.snapshots.slice(0, 8) } })
         } catch (error) {
-          json(res, 400, { ok: false, error: messageOf(error) })
+          fail(400, messageOf(error))
         }
         return
       }
@@ -7856,10 +7637,7 @@ export function apply(ctx) {
       if (req.method === 'POST' && sub === '/run/verify') {
         const body = await readBody(req)
         const run = state.runs.find((item) => item.id === String(body.runId || ''))
-        if (!run) {
-          json(res, 404, { ok: false, error: '任务记录不存在' })
-          return
-        }
+        if (!run) return fail(404, '任务记录不存在')
         const status = ['passed', 'needs_review', 'failed'].includes(body.status) ? body.status : 'needs_review'
         run.verification = {
           status,
@@ -7886,10 +7664,10 @@ export function apply(ctx) {
         const body = await readBody(req)
         const action = String(body.action || '').toLowerCase()
         if (action !== 'start' && action !== 'stop') {
-          return json(res, 400, { ok: false, error: '语音操作必须是 start 或 stop' })
+          return fail(400, '语音操作必须是 start 或 stop')
         }
         if (process.platform !== 'win32') {
-          return json(res, 400, { ok: false, error: '系统听写目前仅支持 Windows' })
+          return fail(400, '系统听写目前仅支持 Windows')
         }
         const python = pythonExe
         try {
@@ -7903,7 +7681,7 @@ export function apply(ctx) {
           })
           return json(res, 200, { ok: true, action, method: 'windows-voice-typing' })
         } catch (error) {
-          return json(res, 500, { ok: false, error: `无法启动 Windows 听写：${messageOf(error)}` })
+          return fail(500, `无法启动 Windows 听写：${messageOf(error)}`)
         }
       }
 
@@ -8059,7 +7837,7 @@ export function apply(ctx) {
         try {
           json(res, 200, { ok: true, botId: bot.id, ...memoryDiff(bot, url.searchParams.get('sha')) })
         } catch (error) {
-          json(res, 400, { ok: false, error: messageOf(error) })
+          fail(400, messageOf(error))
         }
         return
       }
@@ -8071,7 +7849,7 @@ export function apply(ctx) {
           const result = memoryRestore(bot, body.sha)
           json(res, 200, { ok: true, botId: bot.id, ...result, path: botMemoryFile(bot), history: memoryHistory(bot) })
         } catch (error) {
-          json(res, 400, { ok: false, error: messageOf(error) })
+          fail(400, messageOf(error))
         }
         return
       }
@@ -8080,10 +7858,7 @@ export function apply(ctx) {
         const body = await readBody(req)
         const bot = botById(body.botId || state.activeBotId)
         const text = typeof body.text === 'string' ? body.text : ''
-        if (text.length > MEMORY_LIMIT) {
-          json(res, 400, { ok: false, error: '记忆文件过大' })
-          return
-        }
+        if (text.length > MEMORY_LIMIT) return fail(400, '记忆文件过大')
         const saved = saveMemoryText(bot, text)
         json(res, 200, {
           ok: true,
@@ -8099,37 +7874,21 @@ export function apply(ctx) {
       if (req.method === 'GET' && sub === '/file') {
         const requestUrl = new URL(req.url, 'http://127.0.0.1')
         const name = path.basename(String(requestUrl.searchParams.get('name') || ''))
-        if (!name) {
-          json(res, 404, { ok: false, error: '文件不存在' })
-          return
-        }
+        if (!name) return fail(404, '文件不存在')
         const target = path.join(uploadDir, name)
-        if (!target.startsWith(`${uploadDir}${path.sep}`)) {
-          json(res, 403, { ok: false, error: '拒绝访问' })
-          return
-        }
+        if (!target.startsWith(`${uploadDir}${path.sep}`)) return fail(403, '拒绝访问')
         let stat
         try {
           const linkStat = fs.lstatSync(target)
-          if (linkStat.isSymbolicLink()) {
-            json(res, 403, { ok: false, error: '拒绝访问符号链接' })
-            return
-          }
+          if (linkStat.isSymbolicLink()) return fail(403, '拒绝访问符号链接')
           stat = fs.statSync(target)
           const realRoot = fs.realpathSync(uploadDir)
           const realTarget = fs.realpathSync(target)
-          if (!realTarget.startsWith(`${realRoot}${path.sep}`)) {
-            json(res, 403, { ok: false, error: '拒绝访问' })
-            return
-          }
+          if (!realTarget.startsWith(`${realRoot}${path.sep}`)) return fail(403, '拒绝访问')
         } catch {
-          json(res, 404, { ok: false, error: '文件不存在' })
-          return
+          return fail(404, '文件不存在')
         }
-        if (!stat.isFile()) {
-          json(res, 404, { ok: false, error: '文件不存在' })
-          return
-        }
+        if (!stat.isFile()) return fail(404, '文件不存在')
         const extension = path.extname(name).toLowerCase()
         const mime =
           {
@@ -8167,13 +7926,9 @@ export function apply(ctx) {
         try {
           buffer = Buffer.from(encoded, 'base64')
         } catch {
-          json(res, 400, { ok: false, error: '附件编码无效' })
-          return
+          return fail(400, '附件编码无效')
         }
-        if (buffer.length === 0 || buffer.length > 20 * 1024 * 1024) {
-          json(res, 400, { ok: false, error: '附件必须小于 20MB' })
-          return
-        }
+        if (buffer.length === 0 || buffer.length > 20 * 1024 * 1024) return fail(400, '附件必须小于 20MB')
         const safeName = rawName.replace(/[<>:"/\\|?*\u0000-\u001f]/g, '_').slice(0, 120) || 'file'
         const uploadDir = path.join(stateDir, 'uploads')
         fs.mkdirSync(uploadDir, { recursive: true })
@@ -8195,15 +7950,9 @@ export function apply(ctx) {
           targetThread = child || thread
         }
         const pending = rec?.pendingApproval
-        if (!pending || pending.native || pending.id !== body.approvalId) {
-          json(res, 409, { ok: false, error: '这个授权请求已经结束' })
-          return
-        }
+        if (!pending || pending.native || pending.id !== body.approvalId) return fail(409, '这个授权请求已经结束')
         const decision = String(body.decision || body.outcome || '').toLowerCase()
-        if (!['allowed-once', 'allow', 'allowed', 'rejected', 'reject', 'denied'].includes(decision)) {
-          json(res, 400, { ok: false, error: '授权决定无效' })
-          return
-        }
+        if (!['allowed-once', 'allow', 'allowed', 'rejected', 'reject', 'denied'].includes(decision)) return fail(400, '授权决定无效')
         const outcome = ['allowed-once', 'allow', 'allowed'].includes(decision) ? 'allowed-once' : 'rejected'
         settleApproval(rec, outcome)
         targetThread.updatedAt = now()
@@ -8225,10 +7974,7 @@ export function apply(ctx) {
           targetThread = child || thread
         }
         const pending = rec?.pendingQuestion
-        if (!pending || pending.id !== body.questionId) {
-          json(res, 409, { ok: false, error: '这个问题已经结束' })
-          return
-        }
+        if (!pending || pending.id !== body.questionId) return fail(409, '这个问题已经结束')
         const supplied = Array.isArray(body.answers) ? body.answers[0] : null
         const selected = Array.isArray(supplied?.selected) ? supplied.selected.filter(Boolean).slice(0, 4) : []
         const custom = typeof supplied?.custom === 'string' ? supplied.custom.trim().slice(0, 4_000) : ''
@@ -8252,8 +7998,7 @@ export function apply(ctx) {
           rec.agent.followup(message)
         } catch (error) {
           rec.pendingQuestion = pending
-          json(res, 500, { ok: false, error: messageOf(error) })
-          return
+          return fail(500, messageOf(error))
         }
         thread.updatedAt = now()
         targetThread.updatedAt = thread.updatedAt
@@ -8268,9 +8013,9 @@ export function apply(ctx) {
         return
       }
 
-      json(res, 404, { ok: false, error: '接口不存在' })
+      fail(404, '接口不存在')
     } catch (error) {
-      json(res, error?.statusCode || 500, { ok: false, error: messageOf(error) })
+      fail(error?.statusCode || 500, messageOf(error))
     }
   }
 

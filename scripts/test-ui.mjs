@@ -137,6 +137,10 @@ await page.route('**/*', async (route) => {
     assert.equal(url.searchParams.get('messageId'), '0')
     return json({ ok: true, threadId: 'a', messages: [{ id: '0', kind: 'user', text: '最早的消息全文', time: 100 }] })
   }
+  if (api === '/export') {
+    assert.equal(url.searchParams.get('threadId'), 'b')
+    return json({ ok: true, filename: 'review.md', markdown: '# 复核\n\n**交付**\n' })
+  }
   errors.push('Unexpected endpoint ' + api)
   return json({ ok: false }, 404)
 })
@@ -241,7 +245,13 @@ try {
   nativeApproval = false
   await find('.gb-pending').waitFor({state:'hidden'})
   console.log('PASS desktop modes, failures, verification draft, native approval routing without screen capture')
+  const draftFlag = threadButton('整理本周').locator('.gb-draft-flag')
+  await composer.fill('临时草稿')
+  await draftFlag.waitFor({ state: 'attached' })
+  await composer.fill('')
+  await draftFlag.waitFor({ state: 'detached' })
   await composer.fill('留在第一个任务')
+  await draftFlag.waitFor({ state: 'attached' })
   await capture('workspace')
   await overview.click()
   await rows.first().waitFor()
@@ -306,11 +316,18 @@ try {
   assert.match(sends[0].text, /notes\.txt/)
   console.log('PASS stale and failed navigation, delayed upload, Enter guard, exact payload, pending deduplication')
   failSend = true
+  const spaced = '  保留首尾空格与换行\n '
+  await composer.fill(spaced)
+  await composer.press('Enter')
+  await find('.gb-toast').filter({ hasText: '模拟发送失败' }).waitFor()
+  assert.equal(sends.at(-1).text, spaced.trim())
+  assert.equal(await composer.inputValue(), spaced)
+  await find('.gb-toast-close').click()
   await composer.fill('发送会失败')
   await composer.press('Enter')
   await composer.fill('下一条草稿')
   await find('.gb-toast').filter({ hasText: '模拟发送失败' }).waitFor()
-  const notice = await find('.gb-toast').boundingBox()
+  const notice = await find('.gb-chat-view > .gb-toast').boundingBox()
   assert.ok(notice.y + notice.height < (await composer.boundingBox()).y)
   await find('.gb-toast-close').click()
   assert.equal(await composer.inputValue(), '下一条草稿')
@@ -467,6 +484,10 @@ try {
   await page.keyboard.press('Enter')
   await find('.gb-root[data-theme=ember]').waitFor()
   await find('.gb-theme-trigger:focus').waitFor()
+  await page.keyboard.press('Control+k')
+  await searchInput.fill('')
+  await find('.gb-command-item').filter({ hasText: '界面主题' }).click()
+  await find('.gb-root[data-theme=dark]').waitFor()
   for (const [i, id] of themeIds.entries()) {
     await themeButton.click()
     await find('.gb-theme-option').nth(i).click()
@@ -493,6 +514,15 @@ try {
   await insidePanel(['.gb-more-pop'])
   await page.keyboard.press('Escape')
   await find('.gb-more-pop').waitFor({ state: 'detached' })
+  await find('.gb-more-trigger').click()
+  const [download] = await Promise.all([
+    page.waitForEvent('download'),
+    find('.gb-more-pop button').filter({ hasText: '导出会话' }).click(),
+  ])
+  assert.equal(download.suggestedFilename(), 'review.md')
+  const chunks = []
+  for await (const chunk of await download.createReadStream()) chunks.push(chunk)
+  assert.equal(Buffer.concat(chunks).toString(), '# 复核\n\n**交付**\n')
   await find('.gb-rail-toggle').click()
   await find('.gb-rail').waitFor({ state: 'hidden' })
   await find('.gb-rail-toggle').click()
@@ -589,8 +619,30 @@ try {
   await find('.gb-deck-close').click()
   console.log('PASS simulated media tracks stop on tab switch and when the picker resolves after unmount')
 
+  const refresh = () => page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')))
+  const reply = { kind: 'assistant', id: 'same', seq: 2, time: Date.now(), text: '最初回复',
+    reasoning: '思考草稿', quote: { id: 'quoted', name: '发言人', text: '先前引用' } }
+  messages.b = [reply]
+  await refresh()
+  await find('#gb-msg-same').filter({ hasText: '最初回复' }).waitFor()
+  await find('.gb-thought-toggle').click()
+  await find('.gb-thought-body').filter({ hasText: '思考草稿' }).waitFor()
+  await composer.fill('继续写草稿')
+  reply.quote.text = '更新引用'
+  await refresh()
+  await find('#gb-msg-same .gb-quote').filter({ hasText: '更新引用' }).waitFor()
+  reply.text = '**最终回复**'
+  reply.reasoning = '思考结束'
+  await refresh()
+  await find('#gb-msg-same strong').filter({ hasText: '最终回复' }).waitFor()
+  await find('.gb-thought-body').filter({ hasText: '思考结束' }).waitFor()
+  assert.equal(await composer.inputValue(), '继续写草稿')
+  await composer.fill('')
+  console.log('PASS same-ID nested quotes, reasoning and Markdown update without resetting the draft')
+
   messages.b = [{ kind: 'user', id: 'synthetic', seq: 1, time: Date.now(),
     text: '界面测试\n附件：\n- [sample.png](<fixture/sample.png>)' }]
+  await refresh()
   await find('.gb-attachment-main').first().click({ timeout: 5000 })
   await find('.gb-attachment-lightbox img').waitFor()
   await insidePanel(['.gb-attachment-lightbox', '.gb-attachment-lightbox-close', '.gb-attachment-lightbox img'])
