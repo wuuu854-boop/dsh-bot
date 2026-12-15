@@ -451,11 +451,12 @@ try {
   const colors = new Set()
   await panelWidth(1170)
   await themeButton.click()
+  await find('.gb-theme-option[aria-selected=true]:focus').waitFor()
   await page.keyboard.press('End')
-  assert.equal(await find('.gb-theme-option:focus').count(), 1)
+  await find('.gb-theme-option:last-child:focus').waitFor()
   await page.keyboard.press('Enter')
   await find('.gb-root[data-theme=ember]').waitFor()
-  assert.equal(await find('.gb-theme-trigger:focus').count(), 1)
+  await find('.gb-theme-trigger:focus').waitFor()
   for (const [i, id] of themeIds.entries()) {
     await themeButton.click()
     await find('.gb-theme-option').nth(i).click()
@@ -494,8 +495,12 @@ try {
   const sentBeforeDraft = sends.length
   await composer.fill('先确认再操作')
   await find('.gb-chip').first().click()
-  assert.match(await composer.inputValue(), /^先确认再操作\n.*Computer Use/)
-  assert.equal(await find('.gb-input:focus').count(), 1)
+  // The composer receives focus on the frame after React applies the draft.
+  await find('textarea.gb-input:focus').waitFor()
+  const suggestedDraft = await composer.inputValue()
+  assert.match(suggestedDraft, /^先确认再操作\n.*Computer Use/)
+  await page.keyboard.type(' OK')
+  assert.equal(await composer.inputValue(), suggestedDraft + ' OK')
   assert.equal(sends.length, sentBeforeDraft)
   await composer.fill('')
   for (const [w, h] of [[1100, 640], [780, 570], [600, 610], [390, 680], [320, 560]]) {
