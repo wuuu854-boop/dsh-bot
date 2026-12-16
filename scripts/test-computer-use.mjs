@@ -319,6 +319,84 @@ test('native permission is delegated to DSH exactly once, never granted by the B
   assert.equal(await ask({ questions: [{ id: 'other' }] }, () => 'ordinary'), 'ordinary')
 })
 
+function consentRequest(agent, name, signal, id = 'cua-app-access') {
+  return { agent, signal, questions: [{ id, intent: { kind: 'approval', subject: { name } } }] }
+}
+
+test('one new application prompt per turn, even with many getApp calls and cached grants', async (t) => {
+  const { start, state, saved } = fixture(t)
+  const a = await start()
+  const ask = a.hooks.get('user-questions/request')
+  const controller = new AbortController()
+  let prompts = 0
+  const approved = { answers: [{ id: 'cua-app-access', selected: ['Allow for this session'] }] }
+  const show = async () => { prompts++; return approved }
+  const consent = () => ask(consentRequest(a.agent, 'TEST_PRIVATE_APP', controller.signal), show)
+  const get = a.call('getApp', { selector: 'Demo' })
+  assert.equal(a.guard(get), undefined)
+  assert.equal(await consent(), approved)
+  a.result(get, { appHandle: 'demo' })
+  // A cached grant causes no new question and remains usable.
+  a.run('getApp', { selector: 'Demo' }, { appHandle: 'demo' })
+  const next = a.call('getApp', { selector: 'Other' })
+  assert.equal(a.guard(next), undefined)
+  await assert.rejects(consent(), /授权/)
+  a.result(next, null, 'PROVIDER_ERROR')
+  for (let i = 0; i < 10; i++) assert.match(a.guard(a.call('getApp', { selector: 'Other' + i })), /授权|权限/)
+  assert.equal(prompts, 1)
+  assert.equal((await state()).approval, null)
+  a.finish()
+  await state()
+  t.mock.timers.tick(1200)
+  assert.equal(saved().runs[0].desktop.consentPaused, true)
+  assert.notEqual(saved().runs[0].verification.status, 'passed')
+  assert.doesNotMatch(JSON.stringify(saved()), /TEST_PRIVATE_APP/)
+  await start()
+  assert.equal(await consent(), approved)
+  assert.equal(prompts, 2)
+})
+
+test('overlapping native application requests cannot hide the first prompt or open another card', async (t) => {
+  const { start, state } = fixture(t)
+  const a = await start()
+  const b = await start('b')
+  const first = Promise.withResolvers()
+  const ask = (actor, name, next) => actor.hooks.get('user-questions/request')(
+    consentRequest(actor.agent, name, new AbortController().signal), next)
+  const delegated = ask(a, 'First', () => first.promise)
+  let extra = 0
+  for (const actor of [b, a]) await assert.rejects(ask(actor, 'Second', () => { extra++ }), /授权/)
+  assert.equal(extra, 0)
+  assert.equal((await state()).approval.reason, 'First')
+  assert.equal((await state('b')).approval, null)
+  first.resolve({ answers: [] })
+  await delegated
+  assert.equal((await state()).approval, null)
+})
+
+test('late native replies and aborted requests cannot reopen a stopped task', async (t) => {
+  const { start, state, request } = fixture(t)
+  const a = await start()
+  const ask = a.hooks.get('user-questions/request')
+  const controller = new AbortController()
+  const first = Promise.withResolvers()
+  const delegated = ask(consentRequest(a.agent, 'Stopped', controller.signal), () => first.promise)
+  await request('stop', { threadId: 'a' })
+  assert.equal((await state()).approval, null)
+  const b = await start('b')
+  const second = Promise.withResolvers()
+  const active = b.hooks.get('user-questions/request')(consentRequest(b.agent, 'Current'), () => second.promise)
+  first.resolve({ answers: [{ id: 'cua-app-access', selected: ['Allow for this session'] }] })
+  await assert.rejects(delegated, /停止|取消/)
+  assert.equal((await state('b')).approval.reason, 'Current')
+  controller.abort()
+  let opened = false
+  await assert.rejects(ask(consentRequest(a.agent, 'Late', controller.signal), () => { opened = true }), /停止|取消/)
+  assert.equal(opened, false)
+  second.resolve({ answers: [] })
+  await active
+})
+
 test('a claimed success cannot satisfy a UI assertion without fresh matching native evidence', async (t) => {
   const { start, state, saved } = fixture(t)
   const prompt = '编辑并保存\n界面验收：已保存'

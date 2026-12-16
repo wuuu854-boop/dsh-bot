@@ -166,6 +166,7 @@ window.__ModuleLoader__.load({
       desktopPrevious: ['上轮桌面操作', 'Previous desktop activity'],
       desktopPrefix: ['界面验收：', 'UI check: '],
       desktopExisting: ['操作前就有这段文字，请核对结果', 'The text was already visible. Check the result.'],
+      desktopPaused: ['已暂停连续授权。请核对已完成的操作，下一轮只指定一个应用。', 'Further permission prompts paused. Check the result and name one app in your next task.'],
       desktopError: ['有操作失败，请核对当前窗口', 'An action failed. Check the window.'],
       desktopClosed: ['原窗口已关闭，请核对操作结果', 'The original window closed. Check the result.'],
       desktopBlockedAction: ['有操作被拦截，请核对实际结果', 'An action was blocked. Check the result.'],
@@ -4078,6 +4079,7 @@ window.__ModuleLoader__.load({
     }
 
     function desktopStatus(report, t) {
+      if (report.consentPaused) return [t('desktopPaused'), true]
       if (report.pending) return [t('desktopPending', { n: report.pending }), true]
       if (report.failed) return [t('desktopError'), true]
       if (report.closedWindows) return [t('desktopClosed'), true]
@@ -5519,6 +5521,22 @@ window.__ModuleLoader__.load({
 
     function PendingPrompt({ question, approval, t, onAnswer, onApproval, onStop, onNative, submitting }) {
       const [answers, setAnswers] = useState({})
+      const opening = useRef(null)
+      const [openingId, setOpeningId] = useState(null)
+      const openNative = async () => {
+        const id = approval.id
+        if (opening.current === id) return
+        opening.current = id
+        setOpeningId(id)
+        try {
+          await onNative()
+        } finally {
+          if (opening.current === id) {
+            opening.current = null
+            setOpeningId(null)
+          }
+        }
+      }
 
       useEffect(() => {
         setAnswers({})
@@ -5592,7 +5610,7 @@ window.__ModuleLoader__.load({
                       ),
                       h(
                         'button',
-                        { key: 'native', type: 'button', className: 'gb-pending-btn is-primary', onClick: onNative },
+                        { key: 'native', type: 'button', className: 'gb-pending-btn is-primary', onClick: openNative, disabled: openingId === approval.id },
                         renderIcon('computer', 12),
                         t('approvalNativeOpen'),
                       ),
@@ -8972,7 +8990,7 @@ window.__ModuleLoader__.load({
               stack: String(error?.stack || '').slice(0, 4000),
               componentStack: String(info?.componentStack || '').slice(0, 4000),
               at: Date.now(),
-              version: '6.38.0',
+              version: '6.38.1',
             }
             try {
               localStorage.setItem('dsh-bot-last-error', JSON.stringify(payload))
@@ -8993,7 +9011,7 @@ window.__ModuleLoader__.load({
                 message: String(error?.message || error || ''),
                 stack: String(error?.stack || ''),
                 at: new Date().toISOString(),
-                version: '6.38.0',
+                version: '6.38.1',
               },
               null,
               2,

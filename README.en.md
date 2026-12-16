@@ -39,6 +39,9 @@ Check that the owner of the link review is marked TBD. Press <kbd>Ctrl</kbd> + <
 
 ## Computer Use
 
+> [!NOTE]
+> If DSH exits after repeated permission prompts, [update to 6.38.1](https://github.com/wuuu854-boop/dsh-bot/releases/latest). The plugin now forwards at most one new app access prompt per turn. Check completed actions before requesting another app in a new turn. Existing DSH grants still apply.
+
 Enable the built-in computer control plugin in DSH. Specify the target window, allowed actions and a stopping point. Approve application access in DSH. Check the window after each change and review any actions that could not be verified.
 
 > [!IMPORTANT]

@@ -39,10 +39,10 @@ const threads = [
   emoji: kind === 'group' ? '☀️' : bots[n].emoji, updatedAt: Date.now() - (i + 1) * 1200000,
 }))
 const messages = { a: [{ kind: 'user', id: '1', seq: 1, text: '请整理周一到周五的记录。', time: Date.now() - 60000 }] }
-let historic = false, desktopMode = 'auto', nativeApproval = false, failMode = false, desktopDisabled = false
+let consentPaused = false, historic = false, desktopMode = 'auto', nativeApproval = false, failMode = false, desktopDisabled = false
 const desktop = () => ({
   previous: historic, route: desktopDisabled ? 'disabled' : 'ptc', mode: desktopMode, model: 'deepseek-flash', recommended: true, systemInput: 'blocked', skill: true,
-  report: { unconfirmed: historic, observations: 7, actions: 3, rechecked: 3, failed: 0, pending: 0, blocked: 1,
+  report: { consentPaused, unconfirmed: historic, observations: 7, actions: 3, rechecked: 3, failed: 0, pending: 0, blocked: 1,
     screenshots: 1, unchanged: 0, expectation: 'matched', recent: [
       { method: 'getState', status: 'observed' }, { method: 'click', status: 'dispatched' },
       { method: 'getState', status: 'rechecked' },
@@ -193,7 +193,11 @@ try {
       const mod = factory((name) => ({ react: window.React, 'react-dom': window.ReactDOM })[name])
       mod.apply({
         effect: (fn) => cleanups.push(fn()), layout: { selectPanel(id) { window.panelSelections.push(id) } },
-        get: (name) => name === 'uiWorkspace' ? { openSession(id) { window.chosenSession = id } } : undefined,
+        get: (name) => name === 'uiWorkspace' ? { openSession(id) {
+          window.chosenSession = id
+          window.openCount = (window.openCount || 0) + 1
+          return new Promise(resolve => { window.resolveOpen = resolve })
+        } } : undefined,
         locale: { register() {}, bind: () => (key) => key, getLocale: () => ({ id: 'zh' }), subscribe() {} },
         slots: { inject: (_, fn) => fn(), register({ name }, Page) {
           if (name === 'main') {
@@ -219,6 +223,9 @@ try {
   historic = true
   await find('.gb-desktop').filter({ hasText: '上轮桌面操作' }).waitFor({ timeout: 4000 })
   assert.match(await find('.gb-desktop [role=status]').innerText(), /回读后界面未变/)
+  consentPaused = true
+  await find('.gb-desktop [role=status]').filter({ hasText: '已暂停连续授权' }).waitFor()
+  consentPaused = false
   historic = false
   await find('.gb-tab').filter({ hasText: '活动' }).click()
   await openDesktop()
@@ -239,8 +246,14 @@ try {
   nativeApproval = true
   await find('.gb-pending.is-approval').waitFor()
   assert.match(await find('.gb-pending').innerText(), /DSH Bot Lab/)
-  await find('.gb-pending-btn.is-primary').click()
+  const jump = find('.gb-pending-btn.is-primary')
+  await jump.evaluate(button => { button.click(); button.click() })
   assert.equal(await page.evaluate(() => window.chosenSession), 'session-demo')
+  assert.equal(await page.evaluate(() => window.openCount), 1)
+  assert.equal(await jump.isDisabled(), true)
+  assert.equal(await find('.gb-pending-btn:not(.is-primary)').isEnabled(), true)
+  await page.evaluate(() => window.resolveOpen())
+  await find('.gb-pending-btn.is-primary:enabled').waitFor()
   assert.equal(pages.has('/approval'), false)
   nativeApproval = false
   await find('.gb-pending').waitFor({state:'hidden'})

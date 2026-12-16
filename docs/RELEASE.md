@@ -1,35 +1,27 @@
-# DSH Bot 6.38.0
+# DSH Bot 6.38.1
 
-[获取安装包](https://github.com/wuuu854-boop/dsh-bot/releases/latest) · [安装步骤](../README.md#安装) · [English](../README.en.md#install)
+[下载插件和核对 SHA-256](https://github.com/wuuu854-boop/dsh-bot/releases/latest) · [安装步骤](../README.md#安装) · [English](../README.en.md#computer-use)
 
-## 哪些地方更快了
+## 桌面授权稳定性
 
-- 连续输入时，已经显示的聊天记录和任务列表不再跟着每次按键重绘。
-- 连续翻页时，搜索复用未变化的匹配结果，只生成当前页需要的摘要。
-- 群聊批量补录、查找引用和导出 Markdown 时减少了重复处理。
+有用户反馈连续批准多个应用后 DSH 退出。这个补丁减少授权弹窗，并修正停止任务后收到旧答复的问题。
 
-[查看离线实测和复测方法](PERFORMANCE.md) · [开发者变更记录](../CHANGELOG.md)
+- 每轮最多转交一次新的应用访问请求。不同 Bot 同时等待授权时，保留第一个请求。需要后续授权时，先核对已完成的动作，再分步继续。
+- DSH 仍负责授权决定和已保存权限。插件不会自动点击允许或拒绝。全局输入仍单独授权。
+- 正在跳转到 DSH 授权页时，重复点击不会再次打开会话。用户仍可停止任务。
 
-## 校验安装包
-
-在下载目录打开 PowerShell，执行以下命令。输出应与下方 SHA-256 一致。若不一致，请重新下载并检查文件名。GitHub 自动生成的 Source code 压缩包有不同的校验值。
-
-```powershell
-Get-FileHash -Algorithm SHA256 -LiteralPath .\dsh-bot-6.38.0.zip
-```
-
-```text
-9aad32bc68890eeacbf2977364bdabbea4ecbec37c7baba2308df23f9a9d1b28
-```
+在 DSH 0.3.0-rc.2 的隔离运行时中，以模拟应用测试了直接工具和 PTC 两条路径。已复现并限制连续弹窗。尚未复现用户报告的进程闪退。[故障排查](COMPUTER_CONTROL.md#连续授权与闪退)
 
 ## 升级与恢复
 
-1. 保存尚未发送的草稿，完全退出 DSH，备份原插件目录。若有自行改动，先保留一份独立副本。
-2. 解压安装包，确认目录中有 `package.json`。将新版插件放到原安装路径，保留 DSH 用户目录和配置。
-3. 重新打开 DSH，检查侧栏、历史和主题。若无法加载，请完全退出 DSH，恢复原插件目录后重试。
+保存草稿并完全退出 DSH。备份插件目录，在原路径替换插件文件，保留用户目录、工作区和配置。重新打开 DSH 后先检查上次操作是否已完成。需要恢复时退出 DSH，换回原插件目录。
+
+在下载目录用 PowerShell 执行下方命令，与发布页的 SHA-256 对照。请使用指定的 ZIP，GitHub 自动生成的源码压缩包另有校验值。
+
+```powershell
+Get-FileHash -Algorithm SHA256 -LiteralPath .\dsh-bot-6.38.1.zip
+```
 
 ## Release notes
 
-Draft edits reuse the existing chat and sidebar. Search can continue across unchanged histories. Group imports and Markdown exports do less repeated work. The five themes, desktop permissions, model settings and storage format are unchanged.
-
-Download the named ZIP above. Check the SHA-256 with PowerShell before extracting. Save unsent drafts and quit DSH completely. Back up the plugin folder, replace its contents with the new plugin and reopen DSH. To roll back, quit DSH and restore the backup at the same path.
+The plugin limits new application access prompts to one per turn, prevents overlapping prompts and discards stale replies. DSH still owns all grants. Both the direct and PTC routes were tested with simulated applications. The reported desktop process exit remains unconfirmed. Save drafts, quit DSH, back up the plugin folder and replace the plugin files before restarting.
