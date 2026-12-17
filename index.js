@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url'
 import { DesktopSession, desktopChecks, desktopInfo, desktopMethod, desktopModes, desktopPrompt, hasDesktopHost, hasHostSkill, normalizeDesktop, observeConsent, registerDesktopSkill, serviceState } from './scripts/computer-use.mjs'
 
 const PACKAGE_NAME = '@local/dsh-bot'
-const VERSION = '6.38.2'
+const VERSION = '6.38.3'
 const API_PREFIX = '/dsh-bot/api'
 const STATE_VERSION = 2
 const DEFAULT_BOT_ID = 'bot-default'
@@ -131,9 +131,10 @@ function prettyModel(model) {
 }
 
 function clampEffort(value, role) {
-  if (value === 'max') return 'max'
-  if (role === 'lead') return 'max'
-  return 'high'
+  // Respect an explicit choice (the per-message difficulty or the bot editor)
+  // so ordinary tasks can actually use `high`; only the fallback favors a lead.
+  if (value === 'low' || value === 'high' || value === 'max') return value
+  return role === 'lead' ? 'max' : 'high'
 }
 
 function normalizeDifficulty(value) {
@@ -4447,7 +4448,10 @@ export function apply(ctx) {
     return [
       '## 本地运行环境（实时）',
       `- 当前 Bot：${bot.name}${bot.tagline ? `（${bot.tagline}）` : ''}`,
-      `- 当前时间：${new Date().toLocaleString('zh-CN', { timeZone: 'Asia/Shanghai', hour12: false })}`,
+      // DSH re-injects the whole runtime-context block when its text changes.
+      // Keep this snapshot stable within a step chain; a per-second clock
+      // would repeat ~13 KB of context on every step.
+      `- 当前日期：${new Date().toLocaleDateString('zh-CN', { timeZone: 'Asia/Shanghai' })}（时区 Asia/Shanghai；需要精确时间时请用 Get-Date）`,
       `- 主机：${os.hostname()}  用户：${os.userInfo().username}`,
       `- 系统：${os.type()} ${os.release()} (${os.arch()})`,
       `- 工作目录：${botWorkspace(bot)}`,
@@ -4559,7 +4563,10 @@ export function apply(ctx) {
         : selection)
     if (!chosen) return undefined
     const options = { provider: chosen.provider, model: chosen.model }
-    const effort = clampEffort(chosen.reasoningEffort, bot?.role)
+    // A thread's difficulty selects its effort (`high` for standard tasks,
+    // `max` only for hard ones). It must win over the bot's default even when
+    // the thread has not stored an explicit provider/model override yet.
+    const effort = clampEffort(thread?.reasoningEffort || chosen.reasoningEffort, bot?.role)
     if (effort) options.reasoningEffort = effort
     return options
   }

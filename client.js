@@ -8999,7 +8999,7 @@ window.__ModuleLoader__.load({
               stack: String(error?.stack || '').slice(0, 4000),
               componentStack: String(info?.componentStack || '').slice(0, 4000),
               at: Date.now(),
-              version: '6.38.2',
+              version: '6.38.3',
             }
             try {
               localStorage.setItem('dsh-bot-last-error', JSON.stringify(payload))
@@ -9020,7 +9020,7 @@ window.__ModuleLoader__.load({
                 message: String(error?.message || error || ''),
                 stack: String(error?.stack || ''),
                 at: new Date().toISOString(),
-                version: '6.38.2',
+                version: '6.38.3',
               },
               null,
               2,

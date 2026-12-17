@@ -1,6 +1,6 @@
 {
   "name": "@local/dsh-bot",
-  "version": "6.38.2",
+  "version": "6.38.3",
   "private": true,
   "type": "module",
   "description": "A local workbench for DeepSeek Harness with bot teams, verified desktop actions and Git-backed memory.",

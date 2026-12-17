@@ -978,3 +978,19 @@ test('the API route is explicitly anonymous for loopback helpers only', (t) => {
   assert.equal(auth({ socket: { remoteAddress: '192.168.1.20' } }), 'deny')
   assert.equal(auth({}), 'deny')
 })
+
+test('runtime context is stable across steps so DSH does not re-inject it', async (t) => {
+  const { start } = fixture(t)
+  const a = await start()
+  const runtime = a.prompts.get('dsh-bot/runtime')
+  const first = runtime()
+  t.mock.timers.tick(7_000)
+  assert.equal(runtime(), first, 'a wall-clock change alone must not make the runtime snapshot new')
+  assert.doesNotMatch(first, /当前时间：\d/)
+})
+
+test('standard difficulty uses high effort even for the lead', async (t) => {
+  const { start } = fixture(t)
+  const a = await start()
+  assert.equal(a.init.agentOptions.reasoningEffort, 'high')
+})
