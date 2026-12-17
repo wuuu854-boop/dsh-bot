@@ -6,6 +6,7 @@
 - 识别 `APP_ACCESS_TIMED_OUT`、`SYSTEM_INPUT_APPROVAL_TIMED_OUT` 与宿主 `ASK_TIMED_OUT`：授权超时后暂停本轮桌面操作，不再自动重试。
 - CUA 服务卸载、结果回调抛错或宿主异步取消被拒绝时，只暂停桌面操作并释放桌面占用，聊天与普通工具继续可用；插件重新加载时清理所有启动定时器。
 - 为 Bot API 路由显式声明匿名准入（仅回环请求），修复 DSH 默认要求浏览器令牌后 `bot_cli`、`qq_remote` 等本地助手返回 401 的问题。
+- 热重载/卸载插件时等待旧会话写句柄释放；恢复会话遇到短暂的 `already owned by an active write handle` 时有限重试，避免旧线程报“无法恢复这个任务会话”。
 
 ## 6.38.1 — 2026-12-16
 

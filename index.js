@@ -4731,9 +4731,21 @@ export function apply(ctx) {
     if (!botById(thread.botId).modelPinned) await ensureDefaultModel()
     const preset = await resolvePreset(thread)
     const setup = composeSetup(preset, thread)
-    const resume = () => {
+    const resume = async () => {
       const options = agentOptions(thread)
-      return ctx.agents.resume({ resumeSessionId: thread.sessionId, setup, ...(options && { agentOptions: options }) })
+      let lastError
+      for (let attempt = 0; attempt < 5; attempt += 1) {
+        try {
+          return await ctx.agents.resume({ resumeSessionId: thread.sessionId, setup, ...(options && { agentOptions: options }) })
+        } catch (error) {
+          lastError = error
+          if (!/already owned by an active write handle/i.test(messageOf(error)) || attempt === 4) break
+          // The previous owner may still be draining its write handle after a
+          // hot reload. Give it a short, bounded chance to finish.
+          await delay(200 * (attempt + 1))
+        }
+      }
+      throw lastError
     }
     let handle
     if (thread.created) {
@@ -5947,7 +5959,7 @@ export function apply(ctx) {
     live.delete(rec.thread.id)
   })
   ctx.effect(() => {
-    return () => {
+    return async () => {
       for (const off of offs) {
         try {
           off()
@@ -5956,7 +5968,10 @@ export function apply(ctx) {
         }
       }
       if (saveTimer) clearTimeout(saveTimer)
-      for (const threadId of [...live.keys()]) disposeRec(threadId)
+      // Wait for agent handles to release their session write handles. A
+      // plugin hot reload otherwise reopens a thread while its old handle is
+      // still closing and the host rejects the duplicate owner.
+      await Promise.allSettled([...live.keys()].map((threadId) => disposeRec(threadId)))
       saveStateNow()
     }
   })
