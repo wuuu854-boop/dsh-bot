@@ -5,10 +5,10 @@ import crypto from 'node:crypto'
 import { execFile, execFileSync } from 'node:child_process'
 import { createRequire } from 'node:module'
 import { fileURLToPath } from 'node:url'
-import { DesktopSession, desktopChecks, desktopInfo, desktopMethod, desktopModes, desktopPrompt, hasDesktopHost, hasHostSkill, normalizeDesktop, observeConsent, registerDesktopSkill } from './scripts/computer-use.mjs'
+import { DesktopSession, desktopChecks, desktopInfo, desktopMethod, desktopModes, desktopPrompt, hasDesktopHost, hasHostSkill, normalizeDesktop, observeConsent, registerDesktopSkill, serviceState } from './scripts/computer-use.mjs'
 
 const PACKAGE_NAME = '@local/dsh-bot'
-const VERSION = '6.38.1'
+const VERSION = '6.38.2'
 const API_PREFIX = '/dsh-bot/api'
 const STATE_VERSION = 2
 const DEFAULT_BOT_ID = 'bot-default'
@@ -1893,7 +1893,7 @@ export function apply(ctx) {
     if (action === 'stop' || action === '停止') {
       if (rec) {
         try {
-          rec.agent.cancel({ kind: 'user' })
+          await Promise.resolve(rec.agent.cancel({ kind: 'user' })).catch(() => undefined)
           rec.running = false
           if (rec.run) closeRun(rec, 'aborted', now(), 'QQ /stop')
         } catch {
@@ -2446,7 +2446,7 @@ export function apply(ctx) {
       setTimeout(() => {
         if (rec.run !== run) return
         try {
-          rec.agent.cancel({ kind: 'budget' })
+          Promise.resolve(rec.agent.cancel({ kind: 'budget' })).catch(() => undefined)
         } catch {
           /* agent may be between steps */
         }
@@ -2484,7 +2484,7 @@ export function apply(ctx) {
     setTimeout(() => {
       if (rec.run !== run) return
       try {
-        rec.agent.cancel({ kind: 'budget' })
+        Promise.resolve(rec.agent.cancel({ kind: 'budget' })).catch(() => undefined)
       } catch {
         /* agent may be between steps */
       }
@@ -4003,6 +4003,7 @@ export function apply(ctx) {
   }
 
   let localRoutineTimer = null
+  let localRoutineStartupTimer = null
   const localRoutineBusy = new Set()
 
   function nextClockAt(value, from) {
@@ -4064,7 +4065,8 @@ export function apply(ctx) {
     localRoutineTimer = setInterval(() => {
       tick().catch(() => undefined)
     }, 15_000)
-    setTimeout(() => {
+    localRoutineStartupTimer = setTimeout(() => {
+      localRoutineStartupTimer = null
       tick().catch(() => undefined)
     }, 1_000)
     return localRoutineTimer
@@ -4840,19 +4842,25 @@ export function apply(ctx) {
         rec.agent.ctx.on?.('user-questions/request', (request, next) =>
           observeConsent(rec.desktop, request, next), { prepend: true })
         rec.agent.ctx.on?.('tools/result', (execution, result) => {
-          if (execution.name !== 'cua') {
-            rec.programKeys.delete(execution.callId)
-            return
-          }
-          const outcome = rec.desktop.result(execution, result)
-          rec.lastActivityAt = now()
-          if (rec.run && outcome) saveStateSoon()
-          const outer = rec.programKeys.get(execution.rootCallId)
-          // Re-reading a window may use byte-identical program source. Progress
-          // is measured on the inner observations, not the repeated wrapper.
-          if (outer && ['observed', 'rechecked', 'unchanged'].includes(outcome)) {
-            rec.loopSeen.delete(outer)
-            rec.loopHistory = rec.loopHistory.filter((key) => key !== outer)
+          try {
+            if (!execution || execution.name !== 'cua') {
+              if (execution?.callId) rec.programKeys.delete(execution.callId)
+              return
+            }
+            const outcome = rec.desktop.result(execution, result)
+            rec.lastActivityAt = now()
+            if (rec.run && outcome) saveStateSoon()
+            const outer = rec.programKeys.get(execution.rootCallId)
+            // Re-reading a window may use byte-identical program source. Progress
+            // is measured on the inner observations, not the repeated wrapper.
+            if (outer && ['observed', 'rechecked', 'unchanged'].includes(outcome)) {
+              rec.loopSeen.delete(outer)
+              rec.loopHistory = rec.loopHistory.filter((key) => key !== outer)
+            }
+          } catch {
+            // A detached or broken host result must fail closed for desktop
+            // work without escaping into the host event loop.
+            rec.desktop.markUnavailable('桌面操作结果无法读取，已暂停本轮桌面操作。请等待用户另发任务。')
           }
         })
         tools.guard((execution) => {
@@ -4860,7 +4868,15 @@ export function apply(ctx) {
             // Inner PTC calls may arrive before the session poller sees turn/start.
             foldNew(rec)
             rec.desktopSeen = true
-            const mode = ctx.get('cuaEnabled') === false ? 'off' : rec.thread.desktopMode
+            const cua = serviceState(ctx, 'cuaEnabled')
+            if (!cua.ok) {
+              // DSH may unload the CUA service while a session stays live.
+              // Desktop work pauses; ordinary chat and tools keep working.
+              rec.desktop.markUnavailable()
+              rec.lastActivityAt = now()
+              return 'DSH Computer Use 服务当前不可用，已暂停桌面操作。请等待服务恢复或新开任务。'
+            }
+            const mode = cua.value === false ? 'off' : rec.thread.desktopMode
             // Plain tool calls are counted by tool/call. A PTC wrapper can
             // dispatch many more actions without another top-level event.
             const nested = execution.name === 'cua' && execution.rootCallId && execution.rootCallId !== execution.callId
@@ -5326,7 +5342,7 @@ export function apply(ctx) {
     settleApproval(rec, 'cancelled')
     if (rec.pendingApproval?.native) rec.pendingApproval = null
     try {
-      rec.agent.cancel({ kind: 'user' })
+      await Promise.resolve(rec.agent.cancel({ kind: 'user' })).catch(() => undefined)
     } catch {
       /* the agent may already be finished */
     }
@@ -8032,6 +8048,17 @@ export function apply(ctx) {
     kind: 'prefix',
     path: API_PREFIX,
     handler: handle,
+    // DSH 0.2.2-rc.2+ defaults every custom route to browser-token auth, which
+    // made the local helper API (bot_cli, qq_remote, eval scripts) fail with
+    // 401. The Bot has its own loopback, same-origin and client-marker checks;
+    // only loopback requests may skip the browser credential.
+    auth: (request) => {
+      try {
+        return isLocal(request) ? 'anonymous' : 'deny'
+      } catch {
+        return 'deny'
+      }
+    },
   })
   ctx.effect(() => routeDisposer)
 
@@ -8072,6 +8099,7 @@ export function apply(ctx) {
   }
   const cpuTimer = setInterval(sampleCpu, 2_500)
   cpuTimer.unref?.()
+  ctx.effect(() => () => clearInterval(cpuTimer))
 
   let appsCache = { at: 0, items: [], loading: false }
   function refreshApps() {
@@ -8428,20 +8456,26 @@ export function apply(ctx) {
       console.error('[dsh-bot] remote control failed', messageOf(error))
     })
   }, 15_000)
-  setTimeout(() => {
+  const remoteControlStartupTimer = setTimeout(() => {
     checkRemoteControl().catch(() => undefined)
   }, 2_000)
   ctx.effect(() => () => {
+    clearTimeout(remoteControlStartupTimer)
     clearInterval(remoteControlTimer)
     clearInterval(uploadCleanupTimer)
     if (localRoutineTimer) {
       clearInterval(localRoutineTimer)
       localRoutineTimer = null
     }
+    if (localRoutineStartupTimer) {
+      clearTimeout(localRoutineStartupTimer)
+      localRoutineStartupTimer = null
+    }
   })
-  setTimeout(() => {
+  const defaultModelStartupTimer = setTimeout(() => {
     ensureDefaultModel().catch(() => undefined)
   }, 1_200)
+  ctx.effect(() => () => clearTimeout(defaultModelStartupTimer))
   ctx.effect(() => {
     const first = setTimeout(() => {
       checkForUpdate(false).catch(() => undefined)

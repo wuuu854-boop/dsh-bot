@@ -32,6 +32,7 @@ function fixture(t, options = {}) {
   }))
   const actors = new Map()
   let handle
+  let routeAuth
   const preset = options.preset || 'ptc'
   const services = {
     agentDefaultModel: { currentSelection: () => model },
@@ -115,7 +116,7 @@ function fixture(t, options = {}) {
     agents: { create: open, resume: open },
     webServer: {
       getOrigin: () => 'http://127.0.0.1:0',
-      register({ handler }) { handle = handler; return () => {} },
+      register(route) { handle = route.handler; routeAuth = route.auth; return () => {} },
     },
   }
   const restart = () => apply(host)
@@ -136,7 +137,7 @@ function fixture(t, options = {}) {
     await state(id)
     return actors.get(id)
   }
-  return { request, services, actors, dir, restart, start, state, saved: () => JSON.parse(fs.readFileSync(file, 'utf8')) }
+  return { request, services, actors, dir, restart, start, state, routeAuth: () => routeAuth, saved: () => JSON.parse(fs.readFileSync(file, 'utf8')) }
 }
 
 const win = { appHandle: 'demo-app', windowId: 'editor' }
@@ -890,4 +891,90 @@ test('failure to persist a mode is visible and keeps the effective policy unchan
   assert.match(failed.error, /保存/)
   assert.equal(error.mock.callCount(), 1)
   assert.equal((await request('desktop?thread=a')).desktop.mode, 'inspect')
+})
+
+test('host reload clears every plugin timer, including delayed startup work', (t) => {
+  const pending = new Map()
+  for (const kind of ['Timeout', 'Interval']) {
+    t.mock.method(globalThis, 'set' + kind, (_fn, ms) => {
+      const token = {}
+      pending.set(token, kind + ':' + ms)
+      return token
+    })
+    t.mock.method(globalThis, 'clear' + kind, token => pending.delete(token))
+  }
+  const root = path.resolve(os.tmpdir())
+  const home = fs.mkdtempSync(path.join(root, 'bot-reload-'))
+  const prev = process.env.DSH_HOME
+  process.env.DSH_HOME = home
+  t.after(() => {
+    if (prev === undefined) delete process.env.DSH_HOME
+    else process.env.DSH_HOME = prev
+    assert.equal(path.dirname(home), root)
+    fs.rmSync(home, { recursive: true, force: true })
+  })
+  for (let i = 0; i < 5; i++) {
+    const cleanup = []
+    apply({
+      get() {}, on: () => () => {}, effect(fn) { cleanup.push(fn()) },
+      webServer: { getOrigin: () => 'http://127.0.0.1:0', register: () => () => {} },
+    })
+    assert.ok(pending.size)
+    for (const off of cleanup.reverse()) off?.()
+    assert.deepEqual([...pending.values()], [])
+  }
+})
+
+test('unloading CUA services block native operations without breaking chat', async (t) => {
+  const { start, services, state } = fixture(t)
+  const a = await start()
+  Object.defineProperty(services, 'cuaEnabled', { get() { throw Error('service disposed') } })
+  assert.match(a.guard(a.call('getApp')), /不可用|暂停/)
+  assert.equal((await state()).desktop.route, 'unavailable')
+  assert.equal(a.guard({ name: 'ordinary', arguments: {} }), undefined)
+  a.finish()
+  assert.equal((await state()).approval, null)
+})
+
+test('a broken result callback cannot escape into the host or hold the desktop', async (t) => {
+  const { start, state } = fixture(t)
+  const a = await start()
+  const b = await start('b')
+  const exec = a.call('getApp')
+  assert.equal(a.guard(exec), undefined)
+  const result = { isError: false, get value() { throw Error('detached payload') } }
+  const onResult = a.hooks.get('tools/result')
+  assert.doesNotThrow(() => onResult(exec, result))
+  assert.doesNotThrow(() => onResult(null, null))
+  assert.match(a.guard(a.call('getApp')), /不可用|暂停/)
+  assert.equal((await state()).desktop.route, 'unavailable')
+  b.run('getApp', { selector: 'fixture' }, {})
+})
+
+test('new approval timeout codes stop retries before a second tool call', async (t) => {
+  const { start, state } = fixture(t)
+  for (const [id, code] of [['a', 'APP_ACCESS_TIMED_OUT'], ['b', 'SYSTEM_INPUT_APPROVAL_TIMED_OUT']]) {
+    const a = await start(id)
+    a.run('getApp', { selector: 'fixture' }, null, code)
+    assert.match(a.guard(a.call('getApp')), /超时|暂停/)
+    assert.equal((await state(id)).desktop.report.consentTimeout, true)
+  }
+})
+
+test('a rejected asynchronous host cancellation does not crash the process', async (t) => {
+  const { start, request } = fixture(t)
+  const a = await start()
+  a.agent.cancel = async () => { a.agent.status = 'idle'; throw Error('host unloading') }
+  await request('stop', { threadId: 'a' })
+  await new Promise(resolve => setImmediate(resolve))
+})
+
+test('the API route is explicitly anonymous for loopback helpers only', (t) => {
+  const { routeAuth } = fixture(t)
+  const auth = routeAuth()
+  assert.equal(typeof auth, 'function', 'DSH requires an explicit auth policy for an old public handler')
+  assert.equal(auth({ socket: { remoteAddress: '127.0.0.1' } }), 'anonymous')
+  assert.equal(auth({ socket: { remoteAddress: '::1' } }), 'anonymous')
+  assert.equal(auth({ socket: { remoteAddress: '192.168.1.20' } }), 'deny')
+  assert.equal(auth({}), 'deny')
 })

@@ -40,7 +40,7 @@ DSH Bot 是 **DeepSeek Harness（DSH）** 的 Windows 插件。你可以在一�
 ## 桌面操作与隐私
 
 > [!NOTE]
-> 遇到连续授权后闪退，请先[更新到 6.38.1](https://github.com/wuuu854-boop/dsh-bot/releases/latest)。每轮最多弹出一次新的应用访问请求。需要另一个新应用时，先核对进度，再单独发起下一轮。[查看处理步骤](docs/COMPUTER_CONTROL.md#连续授权与闪退)
+> 升级到 DSH 0.3.0-rc.3 后，请更新到 [6.38.2](https://github.com/wuuu854-boop/dsh-bot/releases/latest)：新增首次使用说明 `cua-first-use` 的确认卡片，并处理授权超时（不再自动重试）。每轮仍最多弹出一次新的应用访问请求。[查看处理步骤](docs/COMPUTER_CONTROL.md#第一次使用)
 
 在 DSH 内置插件中启用「自动电脑操作」。在任务里写清楚目标窗口、允许的动作和停止条件。应用授权由你在 DSH 中决定。写入后检查回读结果，证据不足的任务会留待复核。
 

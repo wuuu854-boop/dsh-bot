@@ -1,6 +1,6 @@
 {
   "name": "@local/dsh-bot",
-  "version": "6.38.1",
+  "version": "6.38.2",
   "private": true,
   "type": "module",
   "description": "A local workbench for DeepSeek Harness with bot teams, verified desktop actions and Git-backed memory.",
@@ -61,6 +61,7 @@
   "scripts": {
     "check": "node scripts/check-client.cjs",
     "test": "node --test scripts/test-state-recovery.mjs scripts/test-overview.mjs scripts/test-dispatch.mjs scripts/test-history.mjs scripts/test-computer-use.mjs",
+    "test:host": "node scripts/test-host.mjs",
     "test:ui": "node scripts/test-ui.mjs",
     "test:desktop": "node --test scripts/test-computer-use.mjs",
     "smoke": "node scripts/smoke-team.mjs",
