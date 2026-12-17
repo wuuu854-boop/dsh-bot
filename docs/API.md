@@ -1,6 +1,6 @@
 # DSH Bot HTTP API
 
-所有接口都挂在 `http://127.0.0.1:<dsh-web-port>/dsh-bot/api` 下，只接受本机请求。POST 需要带 `content-type: application/json` 和 `x-dsh-bot-client: 1`；成功返回 `{ ok: true, ... }`，失败返回 `{ ok: false, error: "..." }`。
+所有接口都挂在 `http://127.0.0.1:<dsh-web-port>/dsh-bot/api` 下，只接受本机回环请求。DSH 0.2.2-rc.2 起自定义路由默认要求浏览器凭据；6.38.2 显式声明本插件路由仅对回环请求匿名，因此 `bot_cli`、`qq_remote` 等本机助手可直接调用，其他来源由 Host 拒绝。POST 需要带 `content-type: application/json` 和 `x-dsh-bot-client: 1`；成功返回 `{ ok: true, ... }`，失败返回 `{ ok: false, error: "..." }`。
 
 CLI 已经覆盖常用路径：`node scripts/bot_cli.mjs ...`。
 
@@ -35,7 +35,7 @@ CLI 已经覆盖常用路径：`node scripts/bot_cli.mjs ...`。
 
 单人任务的 `/state` 和 `/bootstrap` 也带有 `desktop`。`route` 可取 `ptc`、`program`、`direct`、`disabled`、`unavailable` 或 `legacy`。`systemInput` 是 `blocked`、`ask` 或 `unknown`，它描述宿主配置，不代表用户已授权。`recommended` 只标识官方 `deepseek-flash` 路由，不判断第三方模型能力。
 
-`report` 含读取、截图、操作、已复查、待复查、失败、拦截及全局输入计数。`recent` 最多含 8 条记录，字段为 `method`、`status`、`at`。`previous` 为真表示上轮记录。`expectation` 为 `none`、`unread`、`missing` 或 `matched`。文字命中仍需结合 `verification` 判断。没有可验证结果时，总览可返回 `review`。原生授权卡携带 `native: true` 和会话 ID，`/approval` 无法代答。
+`report` 含读取、截图、操作、已复查、待复查、失败、拦截及全局输入计数。`consentPaused` 表示本轮已暂停继续授权；`consentTimeout` 表示暂停来自 `APP_ACCESS_TIMED_OUT` / `SYSTEM_INPUT_APPROVAL_TIMED_OUT` / `ASK_TIMED_OUT`。`recent` 最多含 8 条记录，字段为 `method`、`status`、`at`。`previous` 为真表示上轮记录。`expectation` 为 `none`、`unread`、`missing` 或 `matched`。文字命中仍需结合 `verification` 判断。没有可验证结果时，总览可返回 `review`。原生授权卡携带 `native: true` 和会话 ID，`/approval` 无法代答；DSH rc.3 的 `cua-first-use` 首次使用说明也走同一卡片。
 
 ```powershell
 node scripts/bot_cli.mjs overview
