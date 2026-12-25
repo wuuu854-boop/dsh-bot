@@ -138,8 +138,8 @@ window.__ModuleLoader__.load({
       desktopInput: ['使用全局键鼠', 'System input'],
       desktopFirstUse: ['电脑操作首次使用说明', 'Computer use introduction'],
       desktopFirstUseHint: [
-        'DSH 0.3.0-rc.3 首次使用电脑操作前需要确认说明。请到 DSH 会话里点「知道了」，再继续当前任务。',
-        'DSH 0.3.0-rc.3 shows a one-time computer-use introduction before the first app. Open the DSH session, acknowledge it, then continue the task.',
+        'DSH 0.3.0-rc.3 及之后首次使用电脑操作前需要确认说明。请到 DSH 会话里点「知道了」，再继续当前任务。',
+        'DSH 0.3.0-rc.3 and later show a one-time computer-use introduction before the first app. Open the DSH session, acknowledge it, then continue the task.',
       ],
       desktopAskHint: [
         '请到 DSH 确认应用名称和权限范围。拒绝或停止后，本轮不会自动重试。',
@@ -8999,7 +8999,7 @@ window.__ModuleLoader__.load({
               stack: String(error?.stack || '').slice(0, 4000),
               componentStack: String(info?.componentStack || '').slice(0, 4000),
               at: Date.now(),
-              version: '6.38.3',
+              version: '6.38.4',
             }
             try {
               localStorage.setItem('dsh-bot-last-error', JSON.stringify(payload))
@@ -9020,7 +9020,7 @@ window.__ModuleLoader__.load({
                 message: String(error?.message || error || ''),
                 stack: String(error?.stack || ''),
                 at: new Date().toISOString(),
-                version: '6.38.3',
+                version: '6.38.4',
               },
               null,
               2,

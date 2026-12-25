@@ -40,7 +40,7 @@ Check that the owner of the link review is marked TBD. Press <kbd>Ctrl</kbd> + <
 ## Computer Use
 
 > [!NOTE]
-> For DSH 0.3.0-rc.3, [update to 6.38.3](https://github.com/wuuu854-boop/dsh-bot/releases/latest): long tasks use fewer tokens (stable runtime snapshots, difficulty-driven reasoning effort) and keep the `cua-first-use` introduction, approval-timeout handling and hot-reload fixes. At most one new app access prompt is still forwarded per turn. Check completed actions before requesting another app in a new turn. Existing DSH grants still apply.
+> For DSH 0.3.0-rc.5, [update to 6.38.4](https://github.com/wuuu854-boop/dsh-bot/releases/latest): synced with rc.5 and keeps the token savings for long tasks (stable runtime snapshots, difficulty-driven reasoning effort), the `cua-first-use` introduction, approval-timeout handling and hot-reload fixes. At most one new app access prompt is still forwarded per turn. Check completed actions before requesting another app in a new turn. Existing DSH grants still apply.
 
 Enable the built-in computer control plugin in DSH. Specify the target window, allowed actions and a stopping point. Approve application access in DSH. Check the window after each change and review any actions that could not be verified.
 

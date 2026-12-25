@@ -14,7 +14,7 @@
 3. 说明应用、窗口、允许做的操作和停止条件。用 **仅观察** 试读，再在空闲时切换到 **自动**。需要应用权限时，在 DSH 原会话中决定是否允许。如果跳转不可用，直接打开对应的 DSH 会话。
 4. 使用 **添加界面验收** 写下一个可核实的结果。这只会编辑草稿。完成后查看操作数、已复查数和最近的操作。需要人工确认的结果会留在任务总览的“待处理”中。
 
-DSH 0.3.0-rc.3 会在第一次选择应用前显示一次说明「New feature: computer use」。6.38.2 把它显示为 Bot 的待确认卡片（**电脑操作首次使用说明**）；点 **在 DSH 中处理**，在原会话里点 **Got it**，之后的应用授权会继续。首次说明和授权卡片默认有 30 秒倒计时；切到原会话、把指针移进卡片或使用卡片内键盘后，倒计时会取消。授权超时会以 `APP_ACCESS_TIMED_OUT` 或 `SYSTEM_INPUT_APPROVAL_TIMED_OUT` 结束，6.38.2 会暂停本轮桌面操作，不会自动重试；核对已完成动作后另发任务继续。要调整默认时长，可在 profile 的 `cua-windows` 配置中设置 `approvalTimeoutMs`（毫秒，或 `false` 关闭倒计时）。
+DSH 0.3.0-rc.3 及之后（含 0.3.0-rc.5）会在第一次选择应用前显示一次说明「New feature: computer use」。6.38.2 起把它显示为 Bot 的待确认卡片（**电脑操作首次使用说明**）；点 **在 DSH 中处理**，在原会话里点 **Got it**，之后的应用授权会继续。首次说明和授权卡片默认有 30 秒倒计时；切到原会话、把指针移进卡片或使用卡片内键盘后，倒计时会取消。授权超时会以 `APP_ACCESS_TIMED_OUT` 或 `SYSTEM_INPUT_APPROVAL_TIMED_OUT` 结束，会暂停本轮桌面操作，不会自动重试；核对已完成动作后另发任务继续。要调整默认时长，可在 profile 的 `cua-windows` 配置中设置 `approvalTimeoutMs`（毫秒，或 `false` 关闭倒计时）。
 
 [官方更新日志](https://api-docs.deepseek.com/zh-cn/updates/)和[自动电脑操作指南](https://api-docs.deepseek.com/zh-cn/guides/computer_use/)说明，2026 年 12 月 14 日的 DeepSeek-V4.1-Flash-1214 仍使用 `deepseek-flash`。第三方路由请自行确认具体版本、图像输入和工具支持。Bot 编辑器可在指定模型和跟随默认之间切换。恢复已有会话时请以面板显示的实际模型为准。
 
