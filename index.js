@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url'
 import { DesktopSession, desktopChecks, desktopInfo, desktopMethod, desktopModes, desktopPrompt, hasDesktopHost, hasHostSkill, normalizeDesktop, observeConsent, registerDesktopSkill, serviceState } from './scripts/computer-use.mjs'
 
 const PACKAGE_NAME = '@local/dsh-bot'
-const VERSION = '6.38.4'
+const VERSION = '6.39.0'
 const API_PREFIX = '/dsh-bot/api'
 const STATE_VERSION = 2
 const DEFAULT_BOT_ID = 'bot-default'
@@ -4125,6 +4125,21 @@ export function apply(ctx) {
     return null
   }
 
+  function workspaceDirectory(registry, item) {
+    if (isAbsoluteDirectory(item?.path) && isDirectory(item.path)) return item.path
+    // DSH 0.4 replaced Workspace.path with an environment record. Keep the
+    // old field for 0.3 profiles and read the default environment otherwise.
+    try {
+      const directory = item?.defaultEnvironmentId
+        ? registry?.environments?.mainDirectory?.(item.defaultEnvironmentId)
+        : null
+      if (isAbsoluteDirectory(directory) && isDirectory(directory)) return directory
+    } catch {
+      /* the environment may have been removed since the list was read */
+    }
+    return null
+  }
+
   function resolveWorkspace(pluginCtx) {
     const configured = process.env.DSH_BOT_WORKSPACE
     if (isAbsoluteDirectory(configured) && isDirectory(configured)) return configured
@@ -4133,15 +4148,17 @@ export function apply(ctx) {
     if (saved) return saved
 
     try {
-      const workspaces = pluginCtx.get('workspaceRegistry')?.list?.() || []
+      const registry = pluginCtx.get('workspaceRegistry')
+      const workspaces = registry?.list?.() || []
       const stamp = (item) => {
         const value = new Date(item?.updatedAt ?? 0).getTime()
         return Number.isFinite(value) ? value : 0
       }
       const recent = workspaces
-        .filter((item) => isAbsoluteDirectory(item?.path) && isDirectory(item.path))
-        .sort((left, right) => stamp(right) - stamp(left))
-      if (recent[0]) return recent[0].path
+        .map((item) => ({ item, directory: workspaceDirectory(registry, item) }))
+        .filter(({ directory }) => Boolean(directory))
+        .sort((left, right) => stamp(right.item) - stamp(left.item))
+      if (recent[0]) return recent[0].directory
     } catch {
       /* the registry is optional */
     }

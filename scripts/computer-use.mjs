@@ -140,10 +140,18 @@ function sameAction(method, params) {
 
 function checkCoordinates(method, p, seen) {
   if (p.elementId !== undefined || !['click', 'mouseMove', 'scroll', 'drag'].includes(method)) return
+  // DSH 0.4's relative pointer motion takes deltas from the current pointer
+  // position, so these coordinates are neither absolute nor bounded by the image.
+  if (method === 'mouseMove' && p.moveBy === true) {
+    return Number.isFinite(p.x) && Number.isFinite(p.y) ? undefined : '相对移动需要有限的 x/y 像素位移。'
+  }
   const points = method === 'drag' ? [[p.fromX, p.fromY], [p.toX, p.toY]] : [[p.x, p.y]]
-  if (!p.relative && !seen.image) return '请先观察目标窗口截图，用实际返回图的像素定位，或改用当前控件 ID。'
-  const width = p.relative ? 1000 : seen.image.width
-  const height = p.relative ? 1000 : seen.image.height
+  // 0.4 renamed `relative` to `normalized`; keep the old flag for 0.3 hosts.
+  // Normalized positions only need a fresh window observation, not a screenshot.
+  const normalized = p.normalized === true || p.relative === true
+  if (!normalized && !seen.image) return '请先观察目标窗口截图，用实际返回图的像素定位，或改用当前控件 ID。'
+  const width = normalized ? 1000 : seen.image.width
+  const height = normalized ? 1000 : seen.image.height
   if (points.some(([x, y]) => !Number.isFinite(x) || !Number.isFinite(y) || x < 0 || y < 0 || x >= width || y >= height)) {
     return '坐标超出最新窗口图像范围。重新观察，勿叠加系统缩放或屏幕偏移。'
   }

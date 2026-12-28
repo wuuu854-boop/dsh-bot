@@ -1,5 +1,12 @@
 # Changelog
 
+## 6.39.0 — 2026-12-28
+
+- 适配 DSH 0.4.0-rc.1 的 workspace v3：默认工作区改读 `workspaceRegistry.environments.mainDirectory(defaultEnvironmentId)`；旧版 `Workspace.path` 作为兼容回退。
+- 适配 DSH 0.4 的 Computer Use 接口：窗口坐标的千分比选项从 `relative` 更名为 `normalized`，并支持 `mouseMove` 的 `moveBy` 相对像素位移；bot-desktop 技能同步更新。绝对像素仍需先截图，归一化坐标可用同一窗口的控件树观察。
+- 核对 0.4 其余变更（`ctx.agents` 创建、`agent/request-finish`、Cordis 监听器对象选项、PTC `scoped-repl`、`workspace/session-stop` 列表等）；Bot 不使用受影响或已移除的旧接口，无需额外行为改动。
+- 83 项单元/集成测试通过；DSH 0.3.0-rc.5 与 0.4.0-rc.1 的宿主契约均通过；安装态 0.4 的 state/bootstrap/search 与客户端槽位已复验。
+
 ## 6.38.4 — 2026-12-25
 
 - 同步 DSH 0.3.0-rc.5：官方 rc.3→rc.5 的改动集中在 Bash/Pwsh 可省略 `description` 与 shell 超时后台状态展示；Bot 使用的 Host 服务、用户问答、Computer Use、工具守卫与路由接口未变，无需改行为代码。

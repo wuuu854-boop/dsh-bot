@@ -23,8 +23,9 @@ function fixture(t, options = {}) {
   fs.mkdirSync(dir, { recursive: true })
   const file = path.join(dir, 'state.json')
   const model = options.model || { provider: 'deepseek-official', model: 'deepseek-flash' }
+  const botWorkspace = Object.hasOwn(options, 'botWorkspace') ? options.botWorkspace : home
   fs.writeFileSync(file, JSON.stringify({
-    bots: [{ id: 'bot-default', name: 'Test', role: 'lead', workspace: home, ...model }],
+    bots: [{ id: 'bot-default', name: 'Test', role: 'lead', workspace: botWorkspace, ...model }],
     activeBotId: 'bot-default', lastThreadId: 'a',
     threads: ['a', 'b'].map((id) => ({
       id, sessionId: 'session-' + id, botId: 'bot-default', created: id === 'b', title: '演示',
@@ -48,6 +49,7 @@ function fixture(t, options = {}) {
       cuaAccess: { systemInputConfiguration: () => ({ blocked: true }) },
       userQuestions: {},
     }),
+    ...(options.workspaceRegistry ? { workspaceRegistry: options.workspaceRegistry } : {}),
   }
   async function open(init) {
     const sessionId = init.sessionId || init.resumeSessionId
@@ -285,6 +287,37 @@ test('screenshot coordinates are validated against the returned image and never 
   assert.equal(desktop.report.rechecked, 1)
   assert.equal(desktop.report.screenshots, 2)
   assert.doesNotMatch(JSON.stringify(desktop), /PIXELS|demo-app|editor|pixelWidth/)
+})
+
+test('normalized coordinates and relative pointer motion follow the DSH 0.4 CUA contract', async (t) => {
+  const { start, state } = fixture(t)
+  const a = await start()
+  a.read('窗口内容')
+  const normalized = { ...win, x: 500, y: 500, normalized: true }
+  // a.run asserts the guard's undefined result: a tree observation is enough for normalized coordinates.
+  a.run('click', normalized, ok)
+  a.read('已点击', 's2')
+  assert.match(a.guard(a.call('click', { ...win, x: 1000, y: 0, normalized: true })), /范围/)
+  a.read('已刷新', 's3')
+  assert.match(a.guard(a.call('click', { ...win, x: 5, y: 5 })), /观察/, 'absolute pixels still need a screenshot')
+  a.read('已刷新', 's4')
+  const motion = { ...win, x: -30, y: 20, moveBy: true }
+  // a.run asserts the guard's undefined result: moveBy accepts relative pixel deltas.
+  a.run('mouseMove', motion, ok)
+  const { report } = (await state()).desktop
+  assert.equal(report.actions, 2)
+})
+
+test('workspace resolution reads the default environment directory from DSH 0.4', async (t) => {
+  const workspace = fs.mkdtempSync(path.join(os.tmpdir(), 'dsh-bot-workspace-'))
+  t.after(() => fs.rmSync(workspace, { recursive: true, force: true }))
+  const registry = {
+    list: () => [{ id: 'w1', defaultEnvironmentId: 'env1', updatedAt: Date.now() }],
+    environments: { mainDirectory: (id) => (id === 'env1' ? workspace : null) },
+  }
+  const { start, actors } = fixture(t, { botWorkspace: null, workspaceRegistry: registry })
+  await start()
+  assert.equal(actors.get('a').init.meta.cwd, workspace)
 })
 
 test('native permission is delegated to DSH exactly once, never granted by the Bot API, and cleared on abort', async (t) => {
