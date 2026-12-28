@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url'
 import { DesktopSession, desktopChecks, desktopInfo, desktopMethod, desktopModes, desktopPrompt, hasDesktopHost, hasHostSkill, normalizeDesktop, observeConsent, registerDesktopSkill, serviceState } from './scripts/computer-use.mjs'
 
 const PACKAGE_NAME = '@local/dsh-bot'
-const VERSION = '6.39.0'
+const VERSION = '6.39.1'
 const API_PREFIX = '/dsh-bot/api'
 const STATE_VERSION = 2
 const DEFAULT_BOT_ID = 'bot-default'
@@ -3865,26 +3865,6 @@ export function apply(ctx) {
     throw new Error('未知的运行计划')
   }
 
-  function scheduleRequest(routine) {
-    const request = {
-      title: `例行 · ${routine.title}`.slice(0, 120),
-      prompt: routine.prompt,
-    }
-    const schedule = routine.schedule
-    if (schedule.kind === 'daily') request.daily = { time: schedule.time, time_zone: schedule.time_zone || DEFAULT_TIME_ZONE }
-    else if (schedule.kind === 'weekly') {
-      request.weekly = {
-        time: schedule.time,
-        time_zone: schedule.time_zone || DEFAULT_TIME_ZONE,
-        weekdays: schedule.weekdays,
-      }
-    } else if (schedule.kind === 'every') request.every_seconds = schedule.seconds
-    else if (schedule.kind === 'cron') {
-      request.cron = { expression: schedule.expression, time_zone: schedule.time_zone || DEFAULT_TIME_ZONE }
-    }
-    return request
-  }
-
   function routineThread(routine) {
     let thread = threadById(routine.threadId)
     if (!thread) {
@@ -4071,31 +4051,6 @@ export function apply(ctx) {
       tick().catch(() => undefined)
     }, 1_000)
     return localRoutineTimer
-  }
-
-  async function reconcileRoutines() {
-    const service = ctx.get('schedule')
-    if (!service?.list || !service?.create) return
-    for (const routine of [...state.routines]) {
-      if (!routine.enabled) continue
-      const thread = routineThread(routine)
-      let current = null
-      try {
-        const records = await service.list({ sessionId: thread.sessionId })
-        current = (Array.isArray(records) ? records : []).find((record) => record.id === routine.scheduleId) || null
-      } catch {
-        current = null
-      }
-      if (current) continue
-      try {
-        await ensureAgent(thread)
-        const record = await service.create(thread.sessionId, scheduleRequest(routine))
-        routine.scheduleId = record.id
-      } catch (error) {
-        console.error('[dsh-bot] routine reconcile failed', routine.title, messageOf(error))
-      }
-    }
-    saveStateSoon()
   }
 
   /* ── agent lifecycle ───────────────────────────────────────────────── */
@@ -5982,6 +5937,31 @@ export function apply(ctx) {
     settleApproval(rec, 'cancelled')
     live.delete(rec.thread.id)
   })
+  // DSH 0.4 sends a list before archiving with stopActivity or deleting a
+  // Session. Dispose the matching Agent handles so the host can close their
+  // write handles in time; accept the old single-id shape for older hosts.
+  offs.push(ctx.on('workspace/session-stop', async (request) => {
+    const ids = new Set([
+      ...(Array.isArray(request?.sessionIds) ? request.sessionIds : []),
+      ...(request?.sessionId ? [request.sessionId] : []),
+    ])
+    if (!ids.size) return
+    let changed = false
+    for (const routine of state.routines) {
+      const thread = threadById(routine.threadId)
+      if (routine.enabled && thread && ids.has(thread.sessionId)) {
+        routine.enabled = false
+        routine.updatedAt = now()
+        changed = true
+      }
+    }
+    if (changed) saveStateSoon()
+    await Promise.allSettled(
+      [...live.values()]
+        .filter((rec) => ids.has(rec.thread.sessionId))
+        .map((rec) => disposeRec(rec.thread.id)),
+    )
+  }))
   ctx.effect(() => {
     return async () => {
       for (const off of offs) {
@@ -8526,14 +8506,6 @@ export function apply(ctx) {
       clearTimeout(first)
       clearInterval(timer)
     }
-  })
-  ctx.effect(() => {
-    const timer = setTimeout(() => {
-      reconcileRoutines().catch((error) => {
-        console.error('[dsh-bot] routine reconcile failed', messageOf(error))
-      })
-    }, 1_500)
-    return () => clearTimeout(timer)
   })
   ctx.effect(() => {
     const timer = setInterval(checkWatchdogs, 30_000)

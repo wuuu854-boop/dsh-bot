@@ -1,5 +1,12 @@
 # Changelog
 
+## 6.39.1 — 2026-12-28
+
+- 补齐 DSH 0.4 的会话停止适配：监听 `workspace/session-stop`（同时兼容旧 `{ sessionId }` 形状）。DSH 归档或永久删除会话时，释放 Bot 持有的匹配 Agent 写句柄，并停用对应的本地例程，避免删除被旧 agent handle 阻塞。
+- 例程统一由 Bot 应用内本地调度器运行；移除残留的 DSH 原生 schedule 镜像（按 0.4 已不匹配的旧 API 调用 `reconcileRoutines` / `scheduleRequest`），消除启动时错误和重复调度风险。
+- 按 0.4 指南清理 profile 中已失效的 `ui-sidebar-documentpreview.newFilePreview`（原文件备份为 `cordis.patch.yml.bak-20261228-rc040`）；保留 CUA 超时、`offerSkill` 与 retryPolicy 配置。
+- 85 项单元/集成测试通过；新增 `workspace/session-stop` 释放 Agent 与停用例程的回归。rc.1 / rc.5 / rc.3 宿主契约与安装态 0.4 契约继续通过。
+
 ## 6.39.0 — 2026-12-28
 
 - 适配 DSH 0.4.0-rc.1 的 workspace v3：默认工作区改读 `workspaceRegistry.environments.mainDirectory(defaultEnvironmentId)`；旧版 `Workspace.path` 作为兼容回退。

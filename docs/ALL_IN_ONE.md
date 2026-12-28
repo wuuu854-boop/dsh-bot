@@ -9,7 +9,7 @@
 | 现有/新增能力 | 高星参照 | Stars | 蒸馏结论 |
 |---|---|---:|---|
 | 多 Bot 团队、群聊、例会 | [CrewAI](https://github.com/crewAIInc/crewAI) / [AutoGen](https://github.com/microsoft/autogen) / [MetaGPT](https://github.com/geekan/MetaGPT) | 60.8k / 61.8k / 71.2k | 角色 + 派活 + 回执；不引入整套编排框架，沿用 DSH Session |
-| 定时任务/例程 | [n8n](https://github.com/n8n-io/n8n) | 210.1k | 触发器→步骤→回执；用 DSH 原生 schedule，不另起工作流引擎 |
+| 定时任务/例程 | [n8n](https://github.com/n8n-io/n8n) | 210.1k | 触发器→步骤→回执；用 Bot 应用内的本地例程调度（DSH 打开时运行），不另起工作流引擎 |
 | 长期记忆 | [Mem0](https://github.com/mem0ai/mem0) / [Letta](https://github.com/letta-ai/letta) | 68.8k / 25.4k | 每 Bot 独立 Git 记忆；先做可读可回滚，不把记忆藏进黑盒向量库 |
 | 网页 Agent | [browser-use](https://github.com/browser-use/browser-use) / [Stagehand](https://github.com/browserbase/stagehand) | 120.7k / 26.0k | 读页面状态→动作→验证；UIA 优先，坐标最后 |
 | 电脑操控 | [Windows-MCP](https://github.com/CursorTouch/Windows-MCP) / [UFO](https://github.com/microsoft/UFO) / [UI-TARS](https://github.com/bytedance/UI-TARS-desktop) | 11.5k / 10.2k / 39.6k | 无障碍树 + 元素语义动作 + 截图兜底 |

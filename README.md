@@ -40,7 +40,7 @@ DSH Bot 是 **DeepSeek Harness（DSH）** 的 Windows 插件。你可以在一�
 ## 桌面操作与隐私
 
 > [!NOTE]
-> 升级到 DSH 0.4.0-rc.1 后，请更新到 [6.39.0](https://github.com/wuuu854-boop/dsh-bot/releases/latest)：适配 workspace v3 与 Computer Use 的 `normalized`/`moveBy` 接口，同时保留长任务 token 优化、首次使用说明 `cua-first-use` 确认、授权超时与热重载修复。[查看处理步骤](docs/COMPUTER_CONTROL.md#第一次使用)
+> 升级到 DSH 0.4.0-rc.1 后，请更新到 [6.39.1](https://github.com/wuuu854-boop/dsh-bot/releases/latest)：适配 workspace v3、Computer Use 的 `normalized`/`moveBy` 接口与 `workspace/session-stop` 会话停止事件，同时保留长任务 token 优化、首次使用说明 `cua-first-use` 确认、授权超时与热重载修复。[查看处理步骤](docs/COMPUTER_CONTROL.md#第一次使用)
 
 在 DSH 内置插件中启用「自动电脑操作」。在任务里写清楚目标窗口、允许的动作和停止条件。应用授权由你在 DSH 中决定。写入后检查回读结果，证据不足的任务会留待复核。
 

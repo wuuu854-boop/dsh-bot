@@ -58,6 +58,7 @@ function fixture(t, options = {}) {
     const hooks = new Map()
     const prompts = new Map()
     const skills = new Map()
+    let disposed = false
     const toolNames = new Set(options.enabled === false ? [] : [preset === 'ptc' ? 'run_code' : 'cua_run_code'])
     const scoped = {
       systemPrompt: {
@@ -110,11 +111,24 @@ function fixture(t, options = {}) {
       event('turn/end', { reason: { kind: 'completed' } })
       agent.status = 'idle'
     }
-    actors.set(id, { agent, hooks, prompts, skills, call, guard, run, read, finish, event, result, init })
-    return { agent, dispose() {} }
+    actors.set(id, { agent, hooks, prompts, skills, call, guard, run, read, finish, event, result, init, get disposed() { return disposed } })
+    return { agent, dispose() { disposed = true } }
+  }
+  const hostListeners = new Map()
+  const hostOn = (name, fn) => {
+    const list = hostListeners.get(name) || []
+    list.push(fn)
+    hostListeners.set(name, list)
+    return () => {
+      const index = list.indexOf(fn)
+      if (index >= 0) list.splice(index, 1)
+    }
+  }
+  const hostEmit = async (name, ...args) => {
+    await Promise.all([...(hostListeners.get(name) || [])].map((fn) => fn(...args)))
   }
   const host = {
-    effect() {}, on: () => () => {}, get: (name) => services[name],
+    effect() {}, on: hostOn, get: (name) => services[name],
     agents: { create: open, resume: open },
     webServer: {
       getOrigin: () => 'http://127.0.0.1:0',
@@ -139,7 +153,7 @@ function fixture(t, options = {}) {
     await state(id)
     return actors.get(id)
   }
-  return { request, services, actors, dir, restart, start, state, routeAuth: () => routeAuth, saved: () => JSON.parse(fs.readFileSync(file, 'utf8')) }
+  return { request, services, actors, dir, restart, start, state, routeAuth: () => routeAuth, hostEmit, saved: () => JSON.parse(fs.readFileSync(file, 'utf8')) }
 }
 
 const win = { appHandle: 'demo-app', windowId: 'editor' }
@@ -318,6 +332,34 @@ test('workspace resolution reads the default environment directory from DSH 0.4'
   const { start, actors } = fixture(t, { botWorkspace: null, workspaceRegistry: registry })
   await start()
   assert.equal(actors.get('a').init.meta.cwd, workspace)
+})
+
+test('DSH workspace/session-stop requests dispose only the matching Bot agent', async (t) => {
+  const { start, actors, hostEmit } = fixture(t)
+  await start('a')
+  await start('b')
+  assert.equal(actors.get('a').disposed, false)
+  assert.equal(actors.get('b').disposed, false)
+  await hostEmit('workspace/session-stop', { sessionIds: ['session-a'] })
+  assert.equal(actors.get('a').disposed, true)
+  assert.equal(actors.get('b').disposed, false)
+  await hostEmit('workspace/session-stop', { sessionId: 'session-b' })
+  assert.equal(actors.get('b').disposed, true)
+})
+
+test('DSH session-stop also disables a local routine on the stopped session', async (t) => {
+  const { request, hostEmit, state, actors } = fixture(t)
+  const created = await request('routine/create', {
+    botId: 'bot-default', title: 'Stop me', prompt: 'run', schedule: { kind: 'every', seconds: 600 }, enabled: true,
+  })
+  let snapshot = await state()
+  const thread = snapshot.threads.find((item) => item.id === created.threadId)
+  assert.ok(thread)
+  assert.equal(snapshot.routines.find((item) => item.id === created.routine.id).enabled, true)
+  await hostEmit('workspace/session-stop', { sessionIds: [thread.sessionId] })
+  snapshot = await state()
+  assert.equal(snapshot.routines.find((item) => item.id === created.routine.id).enabled, false)
+  assert.equal(actors.get(thread.sessionId).disposed, true)
 })
 
 test('native permission is delegated to DSH exactly once, never granted by the Bot API, and cleared on abort', async (t) => {
