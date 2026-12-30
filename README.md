@@ -15,7 +15,7 @@ DSH Bot 是 **DeepSeek Harness（DSH）** 的 Windows 插件。你可以在一�
 
 ## 安装
 
-准备好 **Windows 10/11、DeepSeek Harness 0.3.0-rc.3 或更新版本（当前验证 0.4.0-rc.1）和 Node.js 22 或更高版本**。发送任务前，请在 DSH 中配置可用模型。
+准备好 **Windows 10/11、DeepSeek Harness 0.3.0-rc.3 或更新版本（当前验证 0.4.0-rc.2）和 Node.js 22 或更高版本**。发送任务前，请在 DSH 中配置可用模型。
 
 1. 从 [最新发布页](https://github.com/wuuu854-boop/dsh-bot/releases/latest) 下载 `dsh-bot-<版本>.zip`，解压到固定位置。
 2. 在 DSH 插件管理器中安装包含 `package.json` 的目录。也可以[从源码安装](docs/GUIDE.md#安装)。
@@ -40,7 +40,7 @@ DSH Bot 是 **DeepSeek Harness（DSH）** 的 Windows 插件。你可以在一�
 ## 桌面操作与隐私
 
 > [!NOTE]
-> 升级到 DSH 0.4.0-rc.1 后，请更新到 [6.39.1](https://github.com/wuuu854-boop/dsh-bot/releases/latest)：适配 workspace v3、Computer Use 的 `normalized`/`moveBy` 接口与 `workspace/session-stop` 会话停止事件，同时保留长任务 token 优化、首次使用说明 `cua-first-use` 确认、授权超时与热重载修复。[查看处理步骤](docs/COMPUTER_CONTROL.md#第一次使用)
+> 升级到 DSH 0.4.0-rc.2 后，请更新到 [6.39.2](https://github.com/wuuu854-boop/dsh-bot/releases/latest)：同步 rc.2 的兼容性验证，并保留 workspace v3、Computer Use 的 `normalized`/`moveBy`、`workspace/session-stop` 会话停止事件、长任务 token 优化、首次使用说明 `cua-first-use` 确认、授权超时与热重载修复。[查看处理步骤](docs/COMPUTER_CONTROL.md#第一次使用)
 
 在 DSH 内置插件中启用「自动电脑操作」。在任务里写清楚目标窗口、允许的动作和停止条件。应用授权由你在 DSH 中决定。写入后检查回读结果，证据不足的任务会留待复核。
 

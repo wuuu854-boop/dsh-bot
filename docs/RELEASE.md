@@ -1,39 +1,37 @@
-# DSH Bot 6.39.1
+# DSH Bot 6.39.2
 
 [下载插件和核对 SHA-256](https://github.com/wuuu854-boop/dsh-bot/releases/latest) · [安装步骤](../README.md#安装) · [English](../README.en.md#computer-use)
 
-## 同步 DSH 0.4.0-rc.1
+## 同步 DSH 0.4.0-rc.2
 
-DSH 0.4 是较大的版本跨度，Bot 已按升级指南完成全部适配：
+0.4.0-rc.2 的官方升级指南只有一项：POSIX 上 `write` / `apply_patch` 新建文本文件的默认权限从 0600 改为 0644（受 umask 限制）。Bot 只支持 Windows 且用 Node `fs` 写文件，因此不受影响；其余提交是 UI 布局/侧栏性能、已结束轮次的分叉按钮和 CI 证据。核对后无需行为代码改动。验证覆盖：
 
-- **workspace v3**：工作区不再保存 `path`，改为拥有 environment。Bot 的默认工作区改读 `workspaceRegistry.environments.mainDirectory(defaultEnvironmentId)`，同时保留旧版 `Workspace.path` 回退。
-- **Computer Use 坐标**：`relative` 更名为 `normalized`（0–999 整数千分比），并新增 `mouseMove` 的 `moveBy` 相对像素位移。Bot 的坐标守卫、防重复动作摘要和 `bot-desktop` 技能已适配；绝对像素仍需先截图，归一化坐标可用同一窗口的控件树观察。
-- **会话停止**：监听 `workspace/session-stop`，DSH 归档或永久删除会话时释放 Bot 持有的匹配 Agent 写句柄，并停用对应本地例程。同时兼容 0.3 的单个 `sessionId` 形状。
-- **例程**：统一由 Bot 应用内本地调度器运行。移除残留的 DSH 原生 schedule 镜像（按 0.4 已不匹配的旧 API 调用），不再在启动时尝试 `reconcileRoutines`。
-- **profile 清理**：按 0.4 指南移除已失效的 `ui-sidebar-documentpreview.newFilePreview`，原文件备份为 `cordis.patch.yml.bak-20261228-rc040`；保留 CUA 超时、`offerSkill` 与 retryPolicy。
-- 其余 0.4 变更（`ctx.agents` 创建、`agent/request-finish`、Cordis 对象监听器、PTC `scoped-repl`、`session/searchStream`、auxiliary models 等）核对后不涉及 Bot 使用的接口。
+- DSH 0.4.0-rc.2 隔离宿主包：直接 / PTC 与授权 / 超时的 4 项契约全部通过。
+- 安装态 0.4.0-rc.2：loop/PTC 连续授权限制回归通过（`prompts=1, passed=1, denied=11, mismatches=0`）。
+- 85 项单元/集成测试通过；`/state` 与 `/bootstrap` 加载 152 条历史，`/doctor` 7 项全绿；`main` / `sidebar.panellist` 的 `dsh-bot` 槽位 active；桌面路径 `ptc`、`skill: true`、`systemInput: ask`。
 
-## 验证
+## DSH 0.4 适配（6.39.0 / 6.39.1）
 
-- 85 项单元/集成测试通过（含 `normalized`/`moveBy`、workspace v3 environment 目录、`workspace/session-stop` 释放 Agent 与停用例程的回归）。
-- DSH 0.4.0-rc.1、0.3.0-rc.5、0.3.0-rc.3 隔离宿主契约全部通过（直接 + PTC，授权 + 超时）。
-- 安装态 0.4.0-rc.1 连续授权限制回归（直接 / PTC）通过；`/state`、`/bootstrap`、`/search`、`/doctor` 正常；客户端 `main` 与 `sidebar.panellist` 槽位 active。
+- **workspace v3**：默认工作区读 `workspaceRegistry.environments.mainDirectory(defaultEnvironmentId)`，并保留旧 `Workspace.path` 回退。
+- **Computer Use**：支持 `normalized`（0–999 千分比，替代 `relative`）与 `mouseMove` 的 `moveBy`；绝对像素仍需先看最新截图，归一化坐标可用控件树观察。
+- **会话停止**：监听 `workspace/session-stop`（兼容旧 `{ sessionId }`），释放匹配 Agent 的写句柄并停用对应本地例程。
+- **例程**：统一由本地调度器运行；移除按旧 API 调用的 DSH 原生 schedule 镜像。
+- **profile**：移除已失效的 `ui-sidebar-documentpreview.newFilePreview`（备份 `cordis.patch.yml.bak-20261228-rc040`）。
 
 ## 已包含
 
-- 6.39.0/6.39.1：DSH 0.4.0-rc.1 适配（workspace v3、CUA normalized/moveBy、session-stop、例程本地调度）。
-- 6.38.4：DSH 0.3.0-rc.5 兼容同步。
-- 6.38.3：长任务 token 优化（稳定运行环境快照；标准任务用 `high`、困难任务用 `max`）。
-- 6.38.2：DSH 0.3.0-rc.3 的首次使用说明 `cua-first-use`、授权超时暂停、CUA 服务卸载、本地 API 准入、热重载写句柄释放。
+- 6.38.3：长任务 token 优化（稳定运行环境快照；标准任务 `high`，困难任务 `max`）。
+- 6.38.2：首次使用说明 `cua-first-use`、授权超时暂停、CUA 服务卸载、本地 API 准入、热重载写句柄释放。
+- 6.38.4 / 6.39.x：DSH 0.3.0-rc.5 → 0.4.0-rc.2 的兼容同步。
 
 ## 升级与恢复
 
 保存草稿并完全退出 DSH（或让 Bot 内置管理器重载插件）。备份插件目录，在原路径替换插件文件，保留用户目录、工作区和配置。重新打开 DSH 后先检查上次操作是否已完成。
 
 ```powershell
-Get-FileHash -Algorithm SHA256 -LiteralPath .\dsh-bot-6.39.1.zip
+Get-FileHash -Algorithm SHA256 -LiteralPath .\dsh-bot-6.39.2.zip
 ```
 
 ## Release notes
 
-DSH Bot 6.39.1 completes the DSH 0.4.0-rc.1 sync. It handles `workspace/session-stop` by releasing matching Bot agents and disabling a stopped session's local routine, removes the legacy DSH-native schedule mirror so routines run only through the Bot's local scheduler, and cleans up the obsolete `newFilePreview` profile setting. The workspace v3 directory lookup, Computer Use `normalized`/`moveBy` support and all 6.38.x token and compatibility fixes remain included. Verified with 85 tests, rc.1/rc.5/rc.3 host contracts and the installed rc.1 runtime.
+DSH Bot 6.39.2 syncs with DSH 0.4.0-rc.2. The rc.2 upgrade guide only changes default POSIX permissions for newly created text files (the Bot is Windows-only and uses Node `fs`), so no behavior change was required; rc.2 host contracts, the installed loop/PTC contracts, all 85 tests and the live state/slots checks pass. The complete DSH 0.4 adaptation from 6.39.0/6.39.1 (workspace v3, Computer Use `normalized`/`moveBy`, `workspace/session-stop`, local-only routines) plus all earlier token and compatibility fixes remain included.
